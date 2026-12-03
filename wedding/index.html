@@ -156,20 +156,20 @@ footer{padding:1rem 0 .5rem;font-family:'Aref Ruqaa';font-size:1.8rem}
     <video class="vfg" id="vfg" src="assets/video/journey_p.mp4" poster="assets/video/poster.jpg" muted playsinline preload="auto" aria-hidden="true"></video>
     <div class="vig"></div>
 
-    <div class="chap" data-r=".0,.13"><div>
+    <div class="chap" data-r=".0,.15"><div>
       <div class="bism">بسم الآب والابن والروح القدس<br>إله واحد. آمين</div>
       <p>بقلوب مملوءة بالشكر<br>يتشرف أهلنا بدعوتكم لحضور صلاة سر الإكليل المقدس</p></div></div>
-    <div class="chap" data-r=".15,.31"><div>
+    <div class="chap" data-r=".18,.36"><div>
       <h1 class="names"><span class="foil" data-bind="groom"></span><span class="amp">&amp;</span><span class="foil" data-bind="bride"></span></h1>
       <p class="verse">«فَالَّذِي جَمَعَهُ اللهُ لاَ يُفَرِّقْهُ إِنْسَانٌ»<small>مرقس ١٠ : ٩</small></p></div></div>
-    <div class="chap" data-r=".33,.48"><div>
+    <div class="chap" data-r=".39,.56"><div>
       <h3>موعد صلاة الإكليل</h3>
       <div class="big" data-bind="dateLong"></div>
       <div class="dt" data-bind="dateShort"></div>
       <div class="big" data-bind="time"></div>
       <p data-bind="venue"></p>
       <a class="btn" id="map" target="_blank" rel="noopener">افتح الموقع على الخريطة</a></div></div>
-    <div class="chap" data-r=".50,.64"><div>
+    <div class="chap" data-r=".59,.74"><div>
       <h3>باقي على الإكليل</h3>
       <div class="clock" id="clock">
         <div class="cell"><b id="cd">0</b><span>يوم</span></div>
@@ -177,7 +177,7 @@ footer{padding:1rem 0 .5rem;font-family:'Aref Ruqaa';font-size:1.8rem}
         <div class="cell"><b id="cm">0</b><span>دقيقة</span></div>
         <div class="cell"><b id="cs">0</b><span>ثانية</span></div>
       </div></div></div>
-    <div class="chap" data-r=".88,1.01"><div>
+    <div class="chap" data-r=".79,1.01"><div>
       <h3>صلواتكم وحضوركم أجمل هدية</h3>
       <p>أكّدوا حضوركم لنجهّز لكم مكانكم</p>
       <a class="btn solid" id="wa" target="_blank" rel="noopener">أؤكد حضوري على واتساب</a></div></div>
@@ -330,7 +330,7 @@ for(let i=0;i<34;i++){const q=amb();q.y=R(0,H);P.push(q)}
   document.body.appendChild(bar);
   window.WED.unlock=()=>{
     {const p=fg.play();if(p&&p.then)p.then(()=>fg.pause()).catch(()=>{})}
-    window.WED.opened=true;snd.volume=.9;const p=snd.play();if(p&&p.catch)p.catch(()=>{});
+    window.WED.opened=true;snd.volume=.7;const p=snd.play();if(p&&p.catch)p.catch(()=>{});
     sb.style.display=pb.style.display='block';bar.style.opacity=1;
     setTimeout(()=>{if(!manual)auto=true},2600);
   };
@@ -358,7 +358,7 @@ for(let i=0;i<34;i++){const q=amb();q.y=R(0,H);P.push(q)}
         if(!fg.seeking&&Math.abs(t-lastSeek)>.025){fg.currentTime=t;lastSeek=t}
         
       }
-      const run=auto||!snd.paused;vol+=((auto?.9:.45)-vol)*.04;snd.volume=muted?0:vol;
+      const run=auto||!snd.paused;snd.volume=muted?0:.7;
     }
     requestAnimationFrame(loop)})(performance.now());
 })();
