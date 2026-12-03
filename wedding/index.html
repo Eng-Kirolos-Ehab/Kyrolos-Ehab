@@ -190,7 +190,6 @@ footer{padding:1rem 0 .5rem;font-family:'Aref Ruqaa';font-size:1.8rem}
       <p>أكّدوا حضوركم لنجهّز لكم مكانكم</p>
       <a class="btn solid" id="wa" target="_blank" rel="noopener">أؤكد حضوري على واتساب</a></div></div>
 
-    <div class="hint" id="hint">اسحب لأسفل لتكمل الرحلة<i></i></div>
     <div class="wash" id="wash"></div>
   </div>
 </section>
@@ -253,7 +252,7 @@ $('#embFlap').innerHTML=sprig(40,10,150,.5)+sprig(420,10,-150,.5)+sprig(230,5,18
   <path d="M-36-14A38 38 0 0 1 4-37" fill="none" stroke="#fff" stroke-width="3" opacity=".45" stroke-linecap="round"/>`})();
 
 /* ---- sequence: seal → flap → card → gates ---- */
-const ov=$('#ov'),env=$('#env'),hint=$('#hint');
+const ov=$("#ov"),env=$("#env"),hint={style:{}};
 let opened=false;const T=reduce?.08:1;const at=(ms,fn)=>setTimeout(fn,ms*T);
 window.WED={gatesOpenAt:null};
 $('#seal').addEventListener('click',()=>{
@@ -274,7 +273,7 @@ const J=$('#journey'),chaps=$$('.chap'),wash=$('#wash');
 let cur=0;window.WEDP=0;
 const ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function frame(){
-  const target=clamp(scrollY/(window.WEDRG||(J.offsetHeight-innerHeight)),0,1);
+  const target=window.WEDT!=null?window.WEDT:clamp(scrollY/(window.WEDRG||(J.offsetHeight-innerHeight)),0,1);
   cur+=(target-cur)*(reduce?1:.075);window.WEDP=cur;
   chaps.forEach(c=>{const [a,b]=c.dataset.r.split(',').map(Number),w=b-a;
     const o=Math.max(0,Math.min(ss(a,a+w*.28,cur),1-ss(b-w*.28,b,cur)));
@@ -345,7 +344,7 @@ for(let i=0;i<34;i++){const q=amb();q.y=R(0,H);P.push(q)}
   bar.style.cssText='position:fixed;top:0;left:0;height:3px;width:0;z-index:201;background:linear-gradient(90deg,#B8893B,#E8CC85);pointer-events:none;opacity:0;transition:opacity .6s';
   document.body.appendChild(bar);
   window.WED.unlock=()=>{
-    lock();window.scrollTo(0,0);
+    lock();window.scrollTo(0,0);window.WEDT=0;
     window.WED.opened=true;snd.volume=.7;snd.play().catch(()=>{});
     hymn.muted=true;hymn.play().then(()=>{hymn.pause();hymn.currentTime=0;hymn.muted=false}).catch(()=>{hymn.muted=false});
     sb.style.display=pb.style.display='block';bar.style.opacity=1;
@@ -361,14 +360,14 @@ for(let i=0;i<34;i++){const q=amb();q.y=R(0,H);P.push(q)}
       if(locked&&started){
         const vt=fg.currentTime;
         if(fg.ended||vt>=dur-.15){ // video finished: free the scroll, glide to the details
-          unlockScroll();auto=false;started=false;gliding=true;fg.pause();
+          window.WEDT=null;window.scrollTo(0,range());unlockScroll();auto=false;started=false;gliding=true;fg.pause();
         }else{
           if(!manual){
             if(fg.paused)fg.play().catch(()=>{});
             if(Math.abs(vt-lastPos)>.02){lastPos=vt;lastMove=n}
             else if(n-lastMove>2500){fg.currentTime=Math.min(dur-.2,vt+.05);fg.play().catch(()=>{});lastMove=n}
           }else lastMove=n;
-          window.scrollTo(0,cl(vt/(dur-.15),0,1)*range());
+          window.WEDT=cl(vt/(dur-.15),0,1);
         }
       }else if(gliding){
         const e=end();window.scrollTo(0,Math.min(e,scrollY+(e/90)*dt*1.5));
