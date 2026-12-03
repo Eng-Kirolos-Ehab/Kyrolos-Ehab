@@ -154,7 +154,7 @@ footer{padding:1rem 0 .5rem;font-family:'Aref Ruqaa';font-size:1.8rem}
     <canvas class="vbg" id="vbg" width="160" height="285" aria-hidden="true"></canvas>
     <audio id="snd" src="assets/video/bed.mp3" loop preload="auto"></audio>
     <audio id="hymn" src="assets/video/hymn.mp3" preload="auto"></audio>
-    <video class="vfg" id="vfg" src="assets/video/journey_p.mp4" poster="assets/video/poster.jpg" muted playsinline preload="auto" aria-hidden="true"></video>
+    <video class="vfg" id="vfg" poster="assets/video/poster.jpg" muted playsinline preload="auto" aria-hidden="true"></video>
     <div class="vig"></div>
 
     <div class="chap" data-r=".0,.15"><div>
@@ -308,8 +308,14 @@ for(let i=0;i<34;i++){const q=amb();q.y=R(0,H);P.push(q)}
   const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
   let dur=0,ok=false,auto=false,manual=false,idleT=0,muted=false,lastSeek=-1,lastBg=0,playing=false,lt=performance.now(),vol=.9;
   const ready=()=>{if(ok)return;ok=true;dur=fg.duration||40;hintEl.textContent='اضغط على الختم لفتح الدعوة'};
-  fg.addEventListener('loadeddata',ready);fg.addEventListener('canplay',ready);
-  if(fg.readyState>=2)ready();setTimeout(ready,6000);
+  fg.addEventListener('loadeddata',()=>{if(fg.dataset.full)ready()});
+  const SRC='assets/video/journey_p.mp4';
+  (async()=>{try{
+    const r=await fetch(SRC),L=+r.headers.get('content-length')||0,rd=r.body.getReader(),ch=[];let got=0;
+    for(;;){const x=await rd.read();if(x.done)break;ch.push(x.value);got+=x.value.length;
+      if(L)hintEl.textContent='لحظة… بنجهّز الحكاية '+Math.round(got/L*100)+'%'}
+    fg.dataset.full=1;fg.src=URL.createObjectURL(new Blob(ch,{type:'video/mp4'}));fg.load();
+  }catch(e){fg.dataset.full=1;fg.src=SRC;fg.load()}})();
   let RG=0,EN=0;const meas=()=>{RG=document.getElementById('journey').offsetHeight-innerHeight;window.WEDRG=RG;EN=document.querySelector('.after').offsetTop-innerHeight*0.12};
   meas();addEventListener('resize',meas);addEventListener('load',meas);setTimeout(meas,1500);
   window.WEDRG=RG;const range=()=>RG,end=()=>EN;
@@ -334,6 +340,7 @@ for(let i=0;i<34;i++){const q=amb();q.y=R(0,H);P.push(q)}
   window.WED.unlock=()=>{
     lock();window.scrollTo(0,0);
     window.WED.opened=true;snd.volume=.7;snd.play().catch(()=>{});
+    hymn.muted=true;hymn.play().then(()=>{hymn.pause();hymn.currentTime=0;hymn.muted=false}).catch(()=>{hymn.muted=false});
     sb.style.display=pb.style.display='block';bar.style.opacity=1;
     setTimeout(()=>{fg.currentTime=0;lastMove=performance.now();fg.play().catch(()=>{});started=true;auto=true},2600);
   };
