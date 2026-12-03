@@ -335,18 +335,30 @@ for(let i=0;i<34;i++){const q=amb();q.y=R(0,H);P.push(q)}
   const mk=(id,txt,left,fn)=>{const b=document.createElement('button');b.id=id;b.textContent=txt;
     b.style.cssText='position:fixed;top:14px;left:'+left+'px;z-index:200;width:42px;height:42px;border-radius:50%;border:1px solid rgba(160,120,40,.5);background:rgba(251,245,233,.85);font-size:17px;cursor:pointer;display:none;color:#6b4a14';
     b.onclick=fn;document.body.appendChild(b);return b};
-  const sb=mk('sndBtn','🔊',14,()=>{muted=!muted;snd.muted=muted;sb.textContent=muted?'🔇':'🔊'});
+  // ---- Web Audio: bed loop + hymn, unlocked once on the seal tap (works on iOS/Android) ----
+  let AC=null,bedG,hymG,mst,hymBuf=null,hymSrc=null,hymDone=false;const bufs={};
+  const pre=['bed','hymn'].map(n=>fetch('assets/video/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>{bufs[n]=b}).catch(()=>{}));
+  const initAudio=async()=>{
+    const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+    AC=new C();AC.resume();
+    mst=AC.createGain();mst.connect(AC.destination);bedG=AC.createGain();hymG=AC.createGain();bedG.gain.value=.7;hymG.gain.value=0;bedG.connect(mst);hymG.connect(mst);
+    await Promise.all(pre);
+    const dec=b=>new Promise((res,rej)=>AC.decodeAudioData(b.slice(0),res,rej));
+    try{const bb=await dec(bufs.bed);const src=AC.createBufferSource();src.buffer=bb;src.loop=true;src.connect(bedG);src.start()}catch(e){}
+    try{hymBuf=await dec(bufs.hymn)}catch(e){}
+  };
+  const sb=mk('sndBtn','🔊',14,()=>{muted=!muted;if(mst)mst.gain.value=muted?0:1;sb.textContent=muted?'🔇':'🔊'});
   const pb=mk('pauseBtn','⏸',64,()=>{
     manual=!manual;pb.textContent=manual?'▶':'⏸';
-    if(manual){fg.pause();snd.pause();hymn.pause()}
-    else{if(locked&&started)fg.play().catch(()=>{});snd.play().catch(()=>{})}});
+    if(manual){fg.pause();if(AC)AC.suspend()}
+    else{if(locked&&started)fg.play().catch(()=>{});if(AC)AC.resume()}});
   const bar=document.createElement('div');bar.id='prog';
   bar.style.cssText='position:fixed;top:0;left:0;height:3px;width:0;z-index:201;background:linear-gradient(90deg,#B8893B,#E8CC85);pointer-events:none;opacity:0;transition:opacity .6s';
   document.body.appendChild(bar);
+  window.WED.dbg=()=>({st:AC&&AC.state,hym:!!hymSrc,buf:!!hymBuf,done:hymDone,hg:+hg.toFixed(2),hgain:hymG&&+hymG.gain.value.toFixed(2),bed:bedG&&+bedG.gain.value.toFixed(2),ct:AC&&+AC.currentTime.toFixed(1)});
   window.WED.unlock=()=>{
     lock();window.scrollTo(0,0);window.WEDT=0;
-    window.WED.opened=true;snd.volume=.7;snd.play().catch(()=>{});
-    hymn.muted=true;hymn.play().then(()=>{hymn.pause();hymn.currentTime=0;hymn.muted=false}).catch(()=>{hymn.muted=false});
+    window.WED.opened=true;initAudio();
     sb.style.display=pb.style.display='block';bar.style.opacity=1;
     setTimeout(()=>{fg.currentTime=0;lastMove=performance.now();fg.play().catch(()=>{});started=true;auto=true},2600);
   };
@@ -355,7 +367,7 @@ for(let i=0;i<34;i++){const q=amb();q.y=R(0,H);P.push(q)}
     const P=cl(window.WEDP||0,0,1);
     bar.style.width=(P*100).toFixed(2)+'%';
     if(n-lastDraw>110&&bg.offsetParent!==null&&fg.readyState>=2){lastDraw=n;try{g.drawImage(fg,0,0,160,285)}catch(e){}}
-    if(window.WED.opened&&!muted&&!manual&&snd.paused&&n-lastSndTry>1000){lastSndTry=n;snd.play().catch(()=>{})}
+    if(AC&&!manual&&AC.state==='suspended'&&n-lastSndTry>1000){lastSndTry=n;AC.resume()}
     if(dur){
       if(locked&&started){
         const vt=fg.currentTime;
@@ -379,11 +391,11 @@ for(let i=0;i<34;i++){const q=amb();q.y=R(0,H);P.push(q)}
       const tt=(locked&&started)?fg.currentTime:P*dur,sm=(x)=>x<=0?0:x>=1?1:x*x*(3-2*x);
       const gH=sm((tt-26)/2.6)*(1-sm((tt-45)/3.1));
       hg+=(gH-hg)*.12;
-      if(window.WED.opened&&!muted&&!manual&&tt>=26&&tt<47.9&&hymn.paused&&!hymn.ended){hymn.play().catch(()=>{})}
-      if((tt<25.5||tt>=48)&&!hymn.paused){hymn.pause();if(tt<25.5)hymn.currentTime=0}
-      if(muted&&!hymn.paused)hymn.pause();
-      hymn.volume=muted?0:Math.min(1,hg*.9);
-      snd.volume=muted?0:.7-.48*hg;
+      if(AC&&hymBuf&&!hymSrc&&!hymDone&&tt>=26&&tt<47.9){
+        hymSrc=AC.createBufferSource();hymSrc.buffer=hymBuf;hymSrc.connect(hymG);hymSrc.onended=()=>{hymSrc=null;hymDone=true};hymSrc.start()}
+      if(tt<25.5){hymDone=false;if(hymSrc){const h=hymSrc;hymSrc=null;h.onended=null;try{h.stop()}catch(e){}}}
+      if(tt>=48&&hymSrc){const h=hymSrc;hymSrc=null;h.onended=null;try{h.stop()}catch(e){}hymDone=true}
+      if(AC){hymG.gain.value=Math.min(1,hg*.9);bedG.gain.value=.7-.48*hg}
     }
     requestAnimationFrame(loop)})(performance.now());
 })();
