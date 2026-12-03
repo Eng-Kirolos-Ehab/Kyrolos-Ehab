@@ -314,56 +314,60 @@ for(let i=0;i<34;i++){const q=amb();q.y=R(0,H);P.push(q)}
   meas();addEventListener('resize',meas);addEventListener('load',meas);setTimeout(meas,1500);
   window.WEDRG=RG;const range=()=>RG,end=()=>EN;
   const g=bg.getContext('2d');g.filter='blur(6px)';let lastDraw=0;
-  const halt=()=>{playing=false;fg.pause()};
-  const touch=()=>{if(!window.WED.opened)return;auto=false;halt();clearTimeout(idleT);
-    if(!manual)idleT=setTimeout(()=>{if(scrollY<end()-4)auto=true},3500)};
+  let locked=false,started=false,gliding=false,lastPos=-1,lastMove=0,lastSndTry=0;
+  const html=document.documentElement;
+  const lock=()=>{locked=true;html.style.overflow='hidden';document.body.style.overflow='hidden'};
+  const unlockScroll=()=>{locked=false;html.style.overflow='';document.body.style.overflow=''};
+  const touch=()=>{if(!window.WED.opened||locked)return;gliding=false;clearTimeout(idleT)};
   ['wheel','touchstart','keydown','mousedown'].forEach(e=>addEventListener(e,touch,{passive:true}));
-  // controls: sound + play/pause + progress line
   const mk=(id,txt,left,fn)=>{const b=document.createElement('button');b.id=id;b.textContent=txt;
     b.style.cssText='position:fixed;top:14px;left:'+left+'px;z-index:200;width:42px;height:42px;border-radius:50%;border:1px solid rgba(160,120,40,.5);background:rgba(251,245,233,.85);font-size:17px;cursor:pointer;display:none;color:#6b4a14';
     b.onclick=fn;document.body.appendChild(b);return b};
   const sb=mk('sndBtn','🔊',14,()=>{muted=!muted;snd.muted=muted;sb.textContent=muted?'🔇':'🔊'});
   const pb=mk('pauseBtn','⏸',64,()=>{
     manual=!manual;pb.textContent=manual?'▶':'⏸';
-    if(manual){auto=false;halt();snd.pause();hymn.pause()}else{auto=true;const q=snd.play();if(q&&q.catch)q.catch(()=>{})}});
+    if(manual){fg.pause();snd.pause();hymn.pause()}
+    else{if(locked&&started)fg.play().catch(()=>{});snd.play().catch(()=>{})}});
   const bar=document.createElement('div');bar.id='prog';
   bar.style.cssText='position:fixed;top:0;left:0;height:3px;width:0;z-index:201;background:linear-gradient(90deg,#B8893B,#E8CC85);pointer-events:none;opacity:0;transition:opacity .6s';
   document.body.appendChild(bar);
   window.WED.unlock=()=>{
-    {const p=fg.play();if(p&&p.then)p.then(()=>fg.pause()).catch(()=>{})}
-    window.WED.opened=true;snd.volume=.7;const p=snd.play();if(p&&p.catch)p.catch(()=>{});
+    lock();window.scrollTo(0,0);
+    window.WED.opened=true;snd.volume=.7;snd.play().catch(()=>{});
     sb.style.display=pb.style.display='block';bar.style.opacity=1;
-    setTimeout(()=>{if(!manual)auto=true},2600);
+    setTimeout(()=>{fg.currentTime=0;lastMove=performance.now();fg.play().catch(()=>{});started=true;auto=true},2600);
   };
-  ['pointerdown','touchstart','keydown','wheel'].forEach(e=>addEventListener(e,()=>{
-    if(window.WED.opened&&snd.paused&&!muted&&!manual){const p=snd.play();if(p&&p.catch)p.catch(()=>{})}},{passive:true}));
   (function loop(n){
     const dt=Math.min(.05,(n-lt)/1000);lt=n;
     const P=cl(window.WEDP||0,0,1);
     bar.style.width=(P*100).toFixed(2)+'%';
     if(n-lastDraw>110&&bg.offsetParent!==null&&fg.readyState>=2){lastDraw=n;try{g.drawImage(fg,0,0,160,285)}catch(e){}}
+    if(window.WED.opened&&!muted&&!manual&&snd.paused&&n-lastSndTry>1000){lastSndTry=n;snd.play().catch(()=>{})}
     if(dur){
-      if(auto){
-        const vt=fg.currentTime,last=dur-.2;
-        if(vt<last&&!(playing&&fg.ended)){
-          if(!playing){const t0=cl(P,0,1)*last;fg.currentTime=t0;
-            fg.play().catch(()=>{});playing=true}
-          else{window.scrollTo(0,cl(vt/last,0,1)*range())}
-        }else{ // video finished: keep gliding down to the details
-          if(playing){halt()}
-          const e=end(),v=(e/90);
-          window.scrollTo(0,Math.min(e,scrollY+v*dt*1.5));if(scrollY>=e-1)auto=false;
+      if(locked&&started){
+        const vt=fg.currentTime;
+        if(fg.ended||vt>=dur-.15){ // video finished: free the scroll, glide to the details
+          unlockScroll();auto=false;started=false;gliding=true;fg.pause();
+        }else{
+          if(!manual){
+            if(fg.paused)fg.play().catch(()=>{});
+            if(Math.abs(vt-lastPos)>.02){lastPos=vt;lastMove=n}
+            else if(n-lastMove>2500){fg.currentTime=Math.min(dur-.2,vt+.05);fg.play().catch(()=>{});lastMove=n}
+          }else lastMove=n;
+          window.scrollTo(0,cl(vt/(dur-.15),0,1)*range());
         }
-      }else{ // manual scrub
+      }else if(gliding){
+        const e=end();window.scrollTo(0,Math.min(e,scrollY+(e/90)*dt*1.5));
+        if(scrollY>=e-1)gliding=false;
+      }else if(!locked){ // free scrub after the video is over
         const t=P*(dur-.06);
         if(!fg.seeking&&Math.abs(t-lastSeek)>.025){fg.currentTime=t;lastSeek=t}
-        
       }
-      const run=auto||!snd.paused;const tt=auto?fg.currentTime:P*dur,sm=(x)=>x<=0?0:x>=1?1:x*x*(3-2*x);
-      const gH=sm((tt-24.8)/2.7)*(1-sm((tt-45)/3.1));
+      const tt=(locked&&started)?fg.currentTime:P*dur,sm=(x)=>x<=0?0:x>=1?1:x*x*(3-2*x);
+      const gH=sm((tt-26)/2.6)*(1-sm((tt-45)/3.1));
       hg+=(gH-hg)*.12;
-      if(window.WED.opened&&!muted&&!manual&&tt>=24.8&&tt<47.9&&hymn.paused&&!hymn.ended){const q=hymn.play();if(q&&q.catch)q.catch(()=>{})}
-      if((tt<24.3||tt>=48)&&!hymn.paused){hymn.pause();if(tt<24.3)hymn.currentTime=0}
+      if(window.WED.opened&&!muted&&!manual&&tt>=26&&tt<47.9&&hymn.paused&&!hymn.ended){hymn.play().catch(()=>{})}
+      if((tt<25.5||tt>=48)&&!hymn.paused){hymn.pause();if(tt<25.5)hymn.currentTime=0}
       if(muted&&!hymn.paused)hymn.pause();
       hymn.volume=muted?0:Math.min(1,hg*.9);
       snd.volume=muted?0:.7-.48*hg;
