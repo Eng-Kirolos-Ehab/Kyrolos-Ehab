@@ -153,6 +153,7 @@ footer{padding:1rem 0 .5rem;font-family:'Aref Ruqaa';font-size:1.8rem}
   <div class="stage" id="stage">
     <canvas class="vbg" id="vbg" width="160" height="285" aria-hidden="true"></canvas>
     <audio id="snd" src="assets/video/bed.mp3" loop preload="auto"></audio>
+    <audio id="hymn" src="assets/video/hymn.mp3" preload="auto"></audio>
     <video class="vfg" id="vfg" src="assets/video/journey_p.mp4" poster="assets/video/poster.jpg" muted playsinline preload="auto" aria-hidden="true"></video>
     <div class="vig"></div>
 
@@ -302,7 +303,7 @@ for(let i=0;i<34;i++){const q=amb();q.y=R(0,H);P.push(q)}
 
 <script>
 (function(){
-  const fg=document.getElementById('vfg'),bg=document.getElementById('vbg'),snd=document.getElementById('snd');
+  const fg=document.getElementById('vfg'),bg=document.getElementById('vbg'),snd=document.getElementById('snd'),hymn=document.getElementById('hymn');let hg=0;
   const hintEl=document.getElementById('envHint');
   const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
   let dur=0,ok=false,auto=false,manual=false,idleT=0,muted=false,lastSeek=-1,lastBg=0,playing=false,lt=performance.now(),vol=.9;
@@ -324,7 +325,7 @@ for(let i=0;i<34;i++){const q=amb();q.y=R(0,H);P.push(q)}
   const sb=mk('sndBtn','🔊',14,()=>{muted=!muted;snd.muted=muted;sb.textContent=muted?'🔇':'🔊'});
   const pb=mk('pauseBtn','⏸',64,()=>{
     manual=!manual;pb.textContent=manual?'▶':'⏸';
-    if(manual){auto=false;halt();snd.pause()}else{auto=true;const q=snd.play();if(q&&q.catch)q.catch(()=>{})}});
+    if(manual){auto=false;halt();snd.pause();hymn.pause()}else{auto=true;const q=snd.play();if(q&&q.catch)q.catch(()=>{})}});
   const bar=document.createElement('div');bar.id='prog';
   bar.style.cssText='position:fixed;top:0;left:0;height:3px;width:0;z-index:201;background:linear-gradient(90deg,#B8893B,#E8CC85);pointer-events:none;opacity:0;transition:opacity .6s';
   document.body.appendChild(bar);
@@ -358,7 +359,14 @@ for(let i=0;i<34;i++){const q=amb();q.y=R(0,H);P.push(q)}
         if(!fg.seeking&&Math.abs(t-lastSeek)>.025){fg.currentTime=t;lastSeek=t}
         
       }
-      const run=auto||!snd.paused;snd.volume=muted?0:.7;
+      const run=auto||!snd.paused;const tt=auto?fg.currentTime:P*dur,sm=(x)=>x<=0?0:x>=1?1:x*x*(3-2*x);
+      const gH=sm((tt-24.8)/2.7)*(1-sm((tt-45)/3.1));
+      hg+=(gH-hg)*.12;
+      if(window.WED.opened&&!muted&&!manual&&tt>=24.8&&tt<47.9&&hymn.paused&&!hymn.ended){const q=hymn.play();if(q&&q.catch)q.catch(()=>{})}
+      if((tt<24.3||tt>=48)&&!hymn.paused){hymn.pause();if(tt<24.3)hymn.currentTime=0}
+      if(muted&&!hymn.paused)hymn.pause();
+      hymn.volume=muted?0:Math.min(1,hg*.9);
+      snd.volume=muted?0:.7-.48*hg;
     }
     requestAnimationFrame(loop)})(performance.now());
 })();
