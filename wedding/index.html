@@ -26,15 +26,22 @@ svg.defs{position:absolute;width:0;height:0}
 #ov{position:fixed;inset:0;z-index:100;display:grid;place-items:center;
   background:radial-gradient(ellipse at 50% 40%,#F6ECD3,#E4D1AA 75%,#D3BD8F);transition:opacity 1.3s ease .1s}
 #ov.fade{opacity:0}#ov.gone{display:none}
-.env{position:relative;width:min(92vw,460px);height:min(84vh,760px);perspective:1500px}
+.env{position:relative;width:min(90vw,560px);height:min(66vh,calc(min(90vw,560px)*.8));perspective:1500px}
 .env-back{position:absolute;inset:0;background:#DCC899;border-radius:4px;box-shadow:0 30px 60px -20px rgba(70,45,10,.55),0 0 0 1px rgba(176,138,62,.5)}
 .paper{background-color:var(--paper);background-image:var(--noise)}
-.card{position:absolute;left:6%;right:6%;top:9%;height:80%;z-index:2;background-color:var(--ivory);background-image:var(--noise);
-  border:1px solid var(--gold);outline:1px solid rgba(176,138,62,.45);outline-offset:-9px;display:grid;place-items:center;text-align:center;
+.card{position:absolute;left:5%;right:5%;top:8%;height:84%;z-index:2;
+  background:radial-gradient(ellipse at 50% 30%,#FFFDF6,#F7EFD9 70%,#EFE2C2),var(--ivory);
+  border:1px solid var(--gold);outline:1px solid rgba(176,138,62,.55);outline-offset:-8px;box-shadow:0 2px 10px rgba(110,80,25,.25),inset 0 0 30px rgba(214,178,98,.22);
+  display:grid;place-items:center;text-align:center;
   transition:transform 1.1s cubic-bezier(.5,0,.2,1),opacity 1.1s ease}
-.card .mono{font-family:'Aref Ruqaa';font-size:3.4rem;line-height:1.3}
-.card small{display:block;font-size:1.1rem;color:var(--gold-lo)}
-.card svg{width:38px;height:38px;display:block;margin:0 auto .4rem}
+.card::before,.card::after{content:"";position:absolute;width:22px;height:22px;border:1.5px solid var(--gold);pointer-events:none}
+.card::before{top:14px;right:14px;border-left:0;border-bottom:0}
+.card::after{bottom:14px;left:14px;border-right:0;border-top:0}
+.card .mono{font-family:'Aref Ruqaa';font-size:2.5rem;line-height:1.35;margin:.1rem 0}
+.card .mono i{display:block;font-style:normal;font-size:1.3rem;color:var(--gold-lo);-webkit-text-fill-color:var(--gold-lo)}
+.card small{display:block;font-size:1.05rem;color:var(--gold-lo);letter-spacing:.02em}
+.card .dt{display:block;margin-top:.45rem;padding-top:.45rem;border-top:1px solid rgba(176,138,62,.5);font-size:.95rem;color:#8a6a2c}
+.card svg{width:34px;height:34px;display:block;margin:0 auto .2rem}
 .pocket{position:absolute;inset:0;z-index:3;pointer-events:none;filter:drop-shadow(0 -3px 4px rgba(90,60,20,.28))}
 .pocket>div{position:absolute;inset:0}
 .pocket .pl{clip-path:polygon(0 0,50% 54%,0 100%)}
@@ -131,12 +138,12 @@ footer{padding:1rem 0 .5rem;font-family:'Aref Ruqaa';font-size:1.8rem}
     <div class="env-back"></div>
     <div class="card"><div>
       <svg viewBox="-20 -20 40 40" aria-hidden="true"><use href="#ccross"/></svg>
-      <div class="mono foil" id="cardMono"></div><small>دعوة لصلاة سر الإكليل</small></div></div>
+      <div class="mono foil" id="cardMono"></div><small>دعوة لصلاة سر الإكليل</small><span class="dt" id="cardDt"></span></div></div>
     <div class="pocket"><div class="pl paper"></div><div class="pr paper"></div><div class="pb paper"></div></div>
     <svg class="seam" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="0" y1="0" x2="50" y2="54"/><line x1="100" y1="0" x2="50" y2="54"/><line x1="0" y1="100" x2="50" y2="54"/><line x1="100" y1="100" x2="50" y2="54"/></svg>
-    <svg class="emb" id="embPocket" viewBox="0 0 460 760" preserveAspectRatio="xMidYMid slice" style="z-index:4;pointer-events:none"></svg>
+    <svg class="emb" id="embPocket" viewBox="0 0 460 368" preserveAspectRatio="none" style="z-index:4;pointer-events:none"></svg>
     <div class="flapwrap"><div class="flap">
-      <div class="ff paper"><svg class="emb" id="embFlap" viewBox="0 0 460 410" preserveAspectRatio="none"></svg></div>
+      <div class="ff paper"><svg class="emb" id="embFlap" viewBox="0 0 460 200" preserveAspectRatio="none"></svg></div>
       <div class="fb"></div>
     </div></div>
     <button class="seal" id="seal" aria-label="افتح الدعوة"><svg viewBox="-50 -50 100 100" id="sealSvg"></svg></button>
@@ -222,7 +229,7 @@ const d=new Date(CONFIG.date);
 const B={groom:CONFIG.groom,bride:CONFIG.bride,dateLong:CONFIG.dateLong,time:CONFIG.time,venue:CONFIG.venue,
   dateShort:[d.getDate(),d.getMonth()+1,d.getFullYear()].map(n=>String(n).padStart(2,'0')).join(' · '),footer:CONFIG.groom+" و "+CONFIG.bride};
 $$('[data-bind]').forEach(e=>e.textContent=B[e.dataset.bind]);
-$('#cardMono').textContent=CONFIG.seal;
+$('#cardMono').innerHTML=CONFIG.groom+'<i>و</i>'+CONFIG.bride;$('#cardDt').textContent=CONFIG.dateLong;
 $('#map').href=CONFIG.mapUrl;
 $('#wa').href="https://wa.me/"+CONFIG.whatsapp+"?text="+encodeURIComponent("أؤكد حضوري لصلاة إكليل "+CONFIG.groom+" و "+CONFIG.bride);
 if(/^2010{6}0{2}$|^201000000000$/.test(CONFIG.whatsapp)){var _w=$('#wa');_w.style.display='none';var _p=_w.previousElementSibling;if(_p)_p.style.display='none'}
@@ -234,8 +241,8 @@ function sprig(x,y,rot,s){
   let h=`<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><path d="M0 0C-12-50 14-100 0-170"/>`;
   for(let i=1;i<=6;i++){const t=i*26,sd=i%2?1:-1;h+=`<path d="M${-sd} ${-t}C${sd*20} ${-t-8} ${sd*34} ${-t-26} ${sd*30} ${-t-44}C${sd*12} ${-t-34} ${sd*2} ${-t-18} ${-sd} ${-t}Z"/>`}
   return h+`<circle cx="0" cy="-178" r="9"/><circle cx="-14" cy="-166" r="6"/><circle cx="14" cy="-166" r="6"/></g>`}
-$('#embPocket').innerHTML=sprig(40,720,-12,.9)+sprig(70,740,18,.7)+sprig(110,745,40,.55)+sprig(420,720,12,.9)+sprig(390,740,-18,.7)+sprig(350,745,-40,.55)+sprig(30,330,70,.6)+sprig(430,330,-70,.6)+sprig(230,745,0,.45);
-$('#embFlap').innerHTML=sprig(40,20,150,.5)+sprig(420,20,-150,.5)+sprig(230,10,180,.35);
+$('#embPocket').innerHTML=sprig(40,349,-12,.9)+sprig(70,359,18,.7)+sprig(110,361,40,.55)+sprig(420,349,12,.9)+sprig(390,359,-18,.7)+sprig(350,361,-40,.55)+sprig(30,160,70,.6)+sprig(430,160,-70,.6)+sprig(230,361,0,.45);
+$('#embFlap').innerHTML=sprig(40,10,150,.5)+sprig(420,10,-150,.5)+sprig(230,5,180,.35);
 
 /* ---- wax seal with Coptic cross ---- */
 (function(){
