@@ -75,6 +75,13 @@ body.contain .tile video,.tile.share video{object-fit:contain}
 #self{position:absolute;z-index:5;width:clamp(96px,26vw,150px);aspect-ratio:3/4;border-radius:18px;overflow:hidden;background:#000;border:1.5px solid rgba(255,255,255,.22);box-shadow:0 10px 30px rgba(0,0,0,.5);touch-action:none;
   top:calc(var(--sa-t) + 64px);left:12px;transition:left .22s,top .22s,right .22s,bottom .22s}
 #self.drag{transition:none}
+#self.big{inset:0!important;width:100%!important;height:100%!important;aspect-ratio:auto;border-radius:0;border:0;box-shadow:none;z-index:1;transition:none}
+#self.big .ph .avatar{width:clamp(84px,24vmin,160px);height:clamp(84px,24vmin,160px);font-size:clamp(34px,10vmin,64px)}
+#grid.mini{right:auto;bottom:auto;top:calc(var(--sa-t) + 64px);left:12px;width:clamp(96px,28vw,140px);height:calc(var(--n,1) * clamp(128px,37vw,186px));max-height:62vh;z-index:5;border-radius:18px;overflow:hidden;border:1.5px solid rgba(255,255,255,.22);box-shadow:0 10px 30px rgba(0,0,0,.5);grid-template-columns:1fr!important;grid-template-rows:none!important;grid-auto-rows:1fr;gap:2px;cursor:pointer}
+#grid.mini .nm{display:none}
+#grid.mini .tile{grid-column:auto!important}
+#grid.mini .tile .ph .avatar{width:54px;height:54px;font-size:22px}
+#grid.mini .tile .ph small{display:none}
 #self video{width:100%;height:100%;object-fit:cover}
 #self.mirror video{transform:scaleX(-1)}
 #self .ph{position:absolute;inset:0;display:none;place-items:center;background:var(--dusk2)}
@@ -107,7 +114,7 @@ body.idle #top{opacity:0}
 .cb.end svg{transform:rotate(135deg)}
 .cb .dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--amber);display:none}
 
-#fxBox{position:absolute;z-index:7;inset:auto 12px calc(var(--sa-b) + 84px) 12px;display:flex;flex-direction:column;gap:12px;padding:12px 14px;border-radius:20px;background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--line);max-width:560px;margin-inline:auto}
+#fxBox,#audBox{position:absolute;z-index:7;inset:auto 12px calc(var(--sa-b) + 84px) 12px;display:flex;flex-direction:column;gap:12px;padding:12px 14px;border-radius:20px;background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--line);max-width:560px;margin-inline:auto}
 .zrow{display:flex;gap:12px;align-items:center}
 .zrow input{flex:1;accent-color:var(--lilac)}
 .zrow span{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
@@ -163,9 +170,10 @@ body.idle #top{opacity:0}
       <button class="avatar" id="avBtn" aria-label="اختار صورتك"><span id="avInit">؟</span><span class="plus">صورتك</span></button>
       <input class="field" id="nameIn" placeholder="اسمك" maxlength="20" autocomplete="off">
     </div>
-    <input class="field" id="codeIn" placeholder="الكود السري بتاعنا" autocomplete="off" autocapitalize="off" spellcheck="false" style="direction:ltr;text-align:center">
+    <input class="field" id="codeIn" placeholder="الكود السري بتاعنا" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="direction:ltr;text-align:center">
     <button class="btn" id="joinBtn">ادخل</button>
     <div id="lobbyErr" role="alert"></div>
+    <p class="link" id="iab" style="color:var(--amber)"></p>
     <p class="link" id="installHint"></p>
   </div>
   <input type="file" id="avFile" accept="image/*" hidden>
@@ -176,7 +184,7 @@ body.idle #top{opacity:0}
   <div id="self" class="mirror"><video id="selfV" muted playsinline autoplay></video><div class="ph"><div class="avatar" id="selfAv"></div></div></div>
   <div id="top">
     <div class="pill"><div class="bars" id="bars" data-q="0"><i></i><i></i><i></i><i></i></div><span id="stat">بيتصل…</span></div>
-    <div style="display:flex;gap:8px"><button class="pill btn2" id="bRing" aria-label="رن"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>رن</button><div class="pill" id="timer">00:00</div></div>
+    <div style="display:flex;gap:8px"><button class="pill btn2" id="bAud" aria-label="الصوت"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>صوت</button><button class="pill btn2" id="bRing" aria-label="رن"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>رن</button><div class="pill" id="timer">00:00</div></div>
   </div>
   <div id="banner" class="hidden"></div>
   <div id="dbg" class="hidden"></div>
@@ -185,6 +193,11 @@ body.idle #top{opacity:0}
     <div class="chips hidden" id="lensRow"></div>
     <div class="chips" id="fxRow"></div>
     <p class="fxn" id="fxNote"></p>
+  </div>
+  <div id="audBox" class="hidden">
+    <div class="zrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><input type="range" id="volR" min="1" max="3" step="0.1" value="1" aria-label="رفع الصوت"><span id="volV">100%</span></div>
+    <div class="chips hidden" id="outRow"></div>
+    <p class="fxn" id="audNote"></p>
   </div>
   <div id="dock">
     <button class="cb" id="bMic" aria-label="كتم الصوت"><svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button>
@@ -197,6 +210,7 @@ body.idle #top{opacity:0}
   </div>
   <div id="sheetBg" class="hidden"></div>
   <div id="sheet" class="hidden" role="dialog" aria-label="خيارات">
+    <p class="sheet-note" id="roomInfo"></p>
     <h3>جودة الفيديو</h3>
     <div class="seg" id="qSeg"><button data-q="saver">توفير</button><button data-q="auto">تلقائي</button><button data-q="max">أعلى جودة</button></div>
     <p class="sheet-note" id="qNote"></p>
@@ -222,10 +236,20 @@ body.idle #top{opacity:0}
 "use strict";
 /* ============ config ============ */
 const SIGNALING = {};   // فاضي = سيرفر PeerJS العام. لو عندك سيرفر خاص: {host:"...",port:443,path:"/",secure:true}
+/* STUN فقط شغّال مجانًا. للاتصال بين شبكتين مقفولين على بعض (نت موبايل / راوتر CGNAT) لازم سيرفر وسيط TURN:
+   حط رابط Metered هنا: "https://اسم-تطبيقك.metered.live/api/v1/turn/credentials?apiKey=مفتاحك"
+   أو حط سيرفرك في TURN_STATIC: [{urls:"turn:...",username:"..",credential:".."}] */
+const TURN_API = "";
+const TURN_STATIC = [];
 const ICE = [
   {urls:"stun:stun.l.google.com:19302"},
-  {urls:["turn:eu-0.turn.peerjs.com:3478","turn:us-0.turn.peerjs.com:3478"],username:"peerjs",credential:"peerjsp"}
-];
+  {urls:"stun:stun.cloudflare.com:3478"}
+].concat(TURN_STATIC);
+async function loadTurn(){
+  if(!TURN_API) return;
+  try{ const c=new AbortController(); setTimeout(()=>c.abort(),5000); const r=await fetch(TURN_API,{signal:c.signal}); const a=await r.json(); if(Array.isArray(a)) a.forEach(x=>ICE.push(x)); }catch{}
+}
+const hasTurn=()=>ICE.some(x=>[].concat(x.urls).some(u=>/^turns?:/.test(u)));
 const SLOTS = 4;
 const TIERS = {
   saver:{w:1280,h:720, fps:24,max:700e3, note:"720p وبيوفّر النت. مناسب للنت الضعيف."},
@@ -282,6 +306,9 @@ $("#codeIn").addEventListener("keydown", e=>{ if(e.key==="Enter") join(); });
 let installEvt=null;
 addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); installEvt=e; const h=$("#installHint"); h.innerHTML="<b>ثبّت التطبيق</b> على الجهاز"; h.style.cursor="pointer"; h.onclick=async()=>{ installEvt.prompt(); installEvt=null; h.textContent=""; }; });
 if(/iPhone|iPad/.test(navigator.userAgent) && !matchMedia("(display-mode:standalone)").matches) $("#installHint").innerHTML="على الآيفون: <b>مشاركة ← إضافة للشاشة الرئيسية</b>";
+
+/* in-app browsers (WhatsApp, Messenger, Instagram...) block the camera */
+if(/FBAN|FBAV|Instagram|WhatsApp|Telegram|Line\/|MicroMessenger|; wv\)|GSA\//i.test(navigator.userAgent)) $("#iab").textContent="انت فاتح الرابط من جوه تطبيق (واتساب أو ماسنجر أو غيره)، والكاميرا غالبًا مش هتشتغل هنا. اضغط ⋮ أو مشاركة واختار «فتح في Chrome» أو «فتح في Safari».";
 
 /* ============ media ============ */
 async function getAV(wantAudio){
@@ -389,14 +416,14 @@ function updateProcessor(){
 }
 function stopDigital(){ if(!S.dig) return; clearInterval(S.dig.timer); S.dig.track.stop(); S.dig.v.srcObject=null; S.dig=null; if(!S.display) setSendTrack(S.camTrack); }
 $("#zoomR").oninput = e=>applyZoom(parseFloat(e.target.value));
-$("#bFx").onclick = ()=>{ const b=$("#fxBox"); b.classList.toggle("hidden"); $("#bFx").classList.toggle("on",!b.classList.contains("hidden")); if(!b.classList.contains("hidden")) buildFx(); };
+$("#bFx").onclick = ()=>{ const b=$("#fxBox"); b.classList.toggle("hidden"); $("#bFx").classList.toggle("on",!b.classList.contains("hidden")); if(!b.classList.contains("hidden")){ $("#audBox").classList.add("hidden"); $("#bAud").classList.remove("on"); buildFx(); } };
 /* pinch to zoom */
-(()=>{ const g=$("#grid"), pts=new Map(); let d0=0,z0=1;
+[$("#grid"),$("#self")].forEach(g=>{ const pts=new Map(); let d0=0,z0=1;
   g.addEventListener("pointerdown",e=>{ pts.set(e.pointerId,e); if(pts.size===2){ const [a,b]=[...pts.values()]; d0=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); z0=S.zoom; } });
   g.addEventListener("pointermove",e=>{ if(!pts.has(e.pointerId)) return; pts.set(e.pointerId,e); if(pts.size===2&&d0){ const [a,b]=[...pts.values()]; applyZoom(z0*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/d0); } });
   const up=e=>{ pts.delete(e.pointerId); if(pts.size<2) d0=0; }; g.addEventListener("pointerup",up); g.addEventListener("pointercancel",up);
   g.style.touchAction="none";
-})();
+});
 
 /* flip camera */
 async function flipCamera(){
@@ -450,7 +477,7 @@ const CALL_OPT = {sdpTransform:sdpTune};
 
 async function claim(n){
   return new Promise(resolve=>{
-    let done=false; const p=new Peer(`${S.room}-${n}`, Object.assign({config:{iceServers:ICE},debug:0}, SIGNALING));
+    let done=false; const p=new Peer(`${S.room}-${n}`, Object.assign({config:{iceServers:ICE,iceTransportPolicy:/[?&]relay/.test(location.search)?"relay":"all"},debug:0}, SIGNALING));
     p.on("open",()=>{ if(done) return; done=true; resolve(p); });
     p.on("error",e=>{ if(done) return; done=true; try{p.destroy();}catch{} resolve(e.type==="unavailable-id"?null:{error:e}); });
     setTimeout(()=>{ if(!done){ done=true; try{p.destroy();}catch{} resolve({error:{type:"timeout"}}); } },9000);
@@ -481,7 +508,7 @@ function bindPeer(p){
 }
 function link(slot){
   let l=S.links.get(slot);
-  if(!l){ l={slot,call:null,conn:null,stream:null,profile:{},state:{mic:true,cam:true,share:false},level:0,goodRun:0,audioOnly:false,probeAt:0,backoff:15000,q:4,lastBytes:0,lastT:0,tile:null,iceT:null}; S.links.set(slot,l); }
+  if(!l){ l={t0:Date.now(),ok:false,path:"",slot,call:null,conn:null,stream:null,profile:{},state:{mic:true,cam:true,share:false},level:0,goodRun:0,audioOnly:false,probeAt:0,backoff:15000,q:4,lastBytes:0,lastT:0,tile:null,iceT:null}; S.links.set(slot,l); }
   return l;
 }
 let dialTimer=null;
@@ -513,7 +540,7 @@ function onMsg(l,m){
   else if(m.t==="chat"&&typeof m.text==="string"){ addMsg(l.profile.name||"صديقك",m.text.slice(0,500),false); if($("#chat").classList.contains("hidden")){ $("#chatDot").style.display="block"; if(document.hidden&&"Notification" in window&&Notification.permission==="granted") navigator.serviceWorker.ready.then(r=>r.showNotification(l.profile.name||"ركننا",{body:m.text.slice(0,120),tag:"chat"})).catch(()=>{}); } }
 }
 function attachCall(l,call){
-  l.call=call; S.dialing.delete(l.slot);
+  l.call=call; l.t0=Date.now(); l.ok=false; S.dialing.delete(l.slot);
   call.on("stream",s=>{ l.stream=s; l.connectedAt=Date.now(); renderTile(l); tune(l); setStatus(); const vt=s.getVideoTracks()[0]; if(vt){ vt.onmute=()=>renderTile(l); vt.onunmute=()=>renderTile(l); } });
   call.on("close",()=>{ if(l.call===call) closeLink(l,false); });
   call.on("error",()=>{ if(l.call===call) closeLink(l,false); });
@@ -522,11 +549,12 @@ function attachCall(l,call){
     const s=pc.iceConnectionState; clearTimeout(l.iceT);
     if(s==="disconnected"){ l.reconnecting=true; setStatus(); l.iceT=setTimeout(()=>{ if(l.call===call&&pc.iceConnectionState!=="connected"&&pc.iceConnectionState!=="completed") closeLink(l,false); },7000); }
     else if(s==="failed"||s==="closed"){ if(l.call===call) closeLink(l,false); }
-    else if(s==="connected"||s==="completed"){ l.reconnecting=false; setStatus(); }
+    else if(s==="connected"||s==="completed"){ l.reconnecting=false; l.ok=true; setStatus(); }
+    if(s==="disconnected"||s==="failed") l.ok=false;
   });
 }
 function closeLink(l,all){
-  clearTimeout(l.iceT);
+  clearTimeout(l.iceT); dropGain(l);
   const c=l.call; l.call=null; l.stream=null; try{ c&&c.close(); }catch{}
   try{ l.conn&&l.conn.close(); }catch{} l.conn=null;
   S.dialing.delete(l.slot); S.links.delete(l.slot);
@@ -561,8 +589,9 @@ async function tune(l){
 async function sample(l){
   const pc=l.call&&l.call.peerConnection; if(!pc||!l.stream) return;
   let rtt=null,avail=null,loss=0,bytes=null;
-  try{ (await pc.getStats()).forEach(r=>{
-    if(r.type==="candidate-pair"&&(r.nominated||r.selected)&&r.state==="succeeded"){ if(r.currentRoundTripTime!=null) rtt=r.currentRoundTripTime; if(r.availableOutgoingBitrate!=null) avail=r.availableOutgoingBitrate; }
+  try{ const all=await pc.getStats(); all.forEach(r=>{
+    if(r.type==="candidate-pair"&&(r.nominated||r.selected)&&r.state==="succeeded"){ if(r.currentRoundTripTime!=null) rtt=r.currentRoundTripTime; if(r.availableOutgoingBitrate!=null) avail=r.availableOutgoingBitrate;
+      const a=all.get(r.localCandidateId), b2=all.get(r.remoteCandidateId); if(a&&b2) l.path=(a.candidateType==="relay"||b2.candidateType==="relay")?"relay":"direct"; }
     if(r.type==="remote-inbound-rtp"&&r.fractionLost!=null) loss=Math.max(loss,r.fractionLost);
     if(r.type==="outbound-rtp"&&r.kind==="video") bytes=r.bytesSent;
   }); }catch{ return; }
@@ -580,7 +609,7 @@ async function sample(l){
   if(bytes!=null&&l.lastT){ l.kbps=Math.round((bytes-l.lastBytes)*8/(now-l.lastT)); } l.lastBytes=bytes||0; l.lastT=now;
   setStatus();
 }
-setInterval(()=>{ S.links.forEach(l=>sample(l)); },2000);
+setInterval(()=>{ S.links.forEach(l=>sample(l)); if(S.joined&&S.peer) setStatus(); },2000);
 
 /* ============ UI: tiles, status, layout ============ */
 function renderTile(l){
@@ -590,7 +619,7 @@ function renderTile(l){
     $("#grid").appendChild(t); l.tile=t; layout();
   }
   const t=l.tile, v=t.querySelector("video");
-  if(l.stream&&v.srcObject!==l.stream){ v.srcObject=l.stream; v.play().catch(()=>{}); }
+  if(l.stream&&v.srcObject!==l.stream){ v.srcObject=l.stream; v.play().catch(()=>{}); if(outId&&v.setSinkId) v.setSinkId(outId).catch(()=>{}); volLink(l); }
   const vt=l.stream&&l.stream.getVideoTracks()[0];
   const noVid=!vt||vt.muted||l.state.cam===false||l.audioOnly;
   t.classList.toggle("novideo",!!noVid); t.classList.toggle("share",!!l.state.share); t.classList.toggle("mutedm",l.state.mic===false);
@@ -600,9 +629,10 @@ function renderTile(l){
   $("#grid").querySelector(".wait")&&$("#grid").querySelector(".wait").remove();
 }
 function layout(){
-  const g=$("#grid"); const tiles=[...g.querySelectorAll(".tile")].sort((a,b)=>a.dataset.slot-b.dataset.slot); tiles.forEach(t=>g.appendChild(t));
+  const g=$("#grid"); if(S.swap&&!g.querySelector(".tile")){ S.swap=false; $("#self").classList.remove("big"); g.classList.remove("mini"); }
+  g.style.setProperty("--n",Math.max(1,g.querySelectorAll(".tile").length)); const tiles=[...g.querySelectorAll(".tile")].sort((a,b)=>a.dataset.slot-b.dataset.slot); tiles.forEach(t=>g.appendChild(t));
   const n=tiles.length; const port=innerHeight>innerWidth;
-  if(!n){ g.style.gridTemplateColumns="1fr"; g.style.gridTemplateRows="1fr"; if(!g.querySelector(".wait")){ const w=document.createElement("div"); w.className="wait"; w.innerHTML='<div class="lamp"></div><p>في انتظار حد يدخل…</p><small>سيب الصفحة مفتوحة. أول ما التاني يدخل بتتوصلوا لوحدكم.</small>'; g.appendChild(w); } return; }
+  if(!n){ g.style.gridTemplateColumns="1fr"; g.style.gridTemplateRows="1fr"; if(!g.querySelector(".wait")){ const w=document.createElement("div"); w.className="wait"; w.innerHTML='<div class="lamp"></div><p>في انتظار حد يدخل…</p><small>سيب الصفحة مفتوحة. أول ما التاني يدخل بتتوصلوا لوحدكم.</small><small id="waitInfo"></small>'; updateRoomInfo(); g.appendChild(w); } return; }
   const w=g.querySelector(".wait"); if(w) w.remove();
   let cols=1,rows=1;
   if(n===2){ if(port){rows=2}else{cols=2} } else if(n>=3){ cols=2; rows=2; if(n===3&&!port){ cols=3; rows=1; } }
@@ -612,35 +642,47 @@ function layout(){
 }
 addEventListener("resize",layout);
 function setStatus(msg){
+  updateRoomInfo();
   const st=$("#stat"), bars=$("#bars"); let q=0, text=msg;
-  const ls=[...S.links.values()].filter(l=>l.stream);
+  const all=[...S.links.values()].filter(l=>l.call);
+  const ls=all.filter(l=>l.stream&&l.ok);
+  const stuck=all.filter(l=>!l.ok&&Date.now()-l.t0>12000);
   if(ls.length){ q=Math.min(...ls.map(l=>l.q||4)); }
   if(!text){
     if(!S.links.size) text="في انتظار حد يدخل…";
+    else if(stuck.length&&!ls.length) text="لقيت التاني بس الاتصال مش بيعدّي";
     else if(!ls.length) text="بيتصل…";
     else if(ls.some(l=>l.reconnecting)) text="بيعيد الاتصال…";
     else if(ls.some(l=>l.audioOnly)) text="النت ضعيف، صوت بس";
     else if(q<=2) text="النت ضعيف، الجودة اتخفضت";
-    else text=ls.length>1?`${ls.length+1} في المكالمة`:"متصل";
+    else text=(ls.length>1?`${ls.length+1} في المكالمة`:"متصل")+(ls.every(l=>l.path==="relay")?" · عبر سيرفر":"");
   }
   st.textContent=text; bars.dataset.q=ls.length?q:0;
-  const b=$("#banner"); const bad=ls.some(l=>l.audioOnly);
-  b.classList.toggle("hidden",!bad); if(bad) b.textContent="النت ضعيف. بنوصّل الصوت بس لحد ما يتحسن، وهنرجّع الصورة لوحدها.";
-  if(debug){ const d=$("#dbg"); d.classList.remove("hidden"); d.textContent=ls.map(l=>`#${l.slot} L${l.level} ${l.kbps||0}kbps rtt=${l.rtt!=null?Math.round(l.rtt*1000):"-"}ms loss=${Math.round((l.loss||0)*100)}% avail=${l.avail?Math.round(l.avail/1000):"-"}k`).join("\n")||"no links"; }
+  const b=$("#banner"); const bad=ls.some(l=>l.audioOnly); const blocked=stuck.length>0&&!ls.length;
+  b.classList.toggle("hidden",!(bad||blocked));
+  if(blocked) b.textContent=hasTurn()?"الاتصال مش بيعدّي بين الشبكتين. جرّبوا تغيّروا الشبكة (واي فاي بدل الموبايل) أو اقفلوا VPN.":"الاتصال مش بيعدّي بين الشبكتين. غالبًا نت الموبايل أو الراوتر بيمنع الاتصال المباشر، ومحتاج سيرفر وسيط (TURN). جرّبوا نفس شبكة الواي فاي لحد ما يتظبط.";
+  else if(bad) b.textContent="النت ضعيف. بنوصّل الصوت بس لحد ما يتحسن، وهنرجّع الصورة لوحدها.";
+  if(debug){ const d=$("#dbg"); d.classList.remove("hidden"); d.textContent=ls.map(l=>`#${l.slot} ${l.path||'?'} ok=${l.ok} L${l.level} ${l.kbps||0}kbps rtt=${l.rtt!=null?Math.round(l.rtt*1000):"-"}ms loss=${Math.round((l.loss||0)*100)}% avail=${l.avail?Math.round(l.avail/1000):"-"}k`).join("\n")||"no links"; }
 }
 setInterval(()=>{ if(!S.t0) return; const s=Math.floor((Date.now()-S.t0)/1000); $("#timer").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); },1000);
 
 /* draggable self view */
-(()=>{ const el=$("#self"); let sx,sy,ox,oy,drag=false;
-  el.addEventListener("pointerdown",e=>{ drag=true; el.setPointerCapture(e.pointerId); el.classList.add("drag"); const r=el.getBoundingClientRect(); sx=e.clientX; sy=e.clientY; ox=r.left; oy=r.top; });
-  el.addEventListener("pointermove",e=>{ if(!drag) return; el.style.left=(ox+e.clientX-sx)+"px"; el.style.top=(oy+e.clientY-sy)+"px"; el.style.right="auto"; el.style.bottom="auto"; });
+(()=>{ const el=$("#self"); let sx,sy,ox,oy,drag=false,moved=false;
+  el.addEventListener("pointerdown",e=>{ if(el.classList.contains("big")) return; drag=true; moved=false; el.setPointerCapture(e.pointerId); el.classList.add("drag"); const r=el.getBoundingClientRect(); sx=e.clientX; sy=e.clientY; ox=r.left; oy=r.top; });
+  el.addEventListener("pointermove",e=>{ if(!drag) return; if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>8) moved=true; el.style.left=(ox+e.clientX-sx)+"px"; el.style.top=(oy+e.clientY-sy)+"px"; el.style.right="auto"; el.style.bottom="auto"; });
   const end=()=>{ if(!drag) return; drag=false; el.classList.remove("drag"); const r=el.getBoundingClientRect(); const left=r.left+r.width/2<innerWidth/2, top=r.top+r.height/2<innerHeight/2;
     el.style.left=left?"12px":(innerWidth-r.width-12)+"px"; el.style.top=top?"calc(var(--sa-t) + 64px)":(innerHeight-r.height-110)+"px"; };
-  el.addEventListener("pointerup",end); el.addEventListener("pointercancel",end);
+  el.addEventListener("pointerup",()=>{ const tap=drag&&!moved; end(); if(tap) setSwap(true); }); el.addEventListener("pointercancel",end);
 })();
 /* auto-hide controls */
 let idleT; function wake(){ document.body.classList.remove("idle"); clearTimeout(idleT); idleT=setTimeout(()=>{ if(S.joined&&$("#sheet").classList.contains("hidden")) document.body.classList.add("idle"); },5000); }
 ["pointerdown","pointermove","keydown"].forEach(ev=>addEventListener(ev,()=>{ if(S.joined) wake(); },{passive:true}));
+function setSwap(on){
+  if(on&&![...S.links.values()].some(l=>l.tile)) { toast("مفيش حد متصل لسه"); return; }
+  S.swap=on; $("#self").classList.toggle("big",on); $("#grid").classList.toggle("mini",on); layout();
+  if(on&&!localStorage.getItem("duo.swapHint")){ localStorage.setItem("duo.swapHint","1"); toast("اضغط على الصورة الصغيرة ترجّع الوضع. وتقدر تزوّم بصباعين."); }
+}
+$("#grid").addEventListener("click",()=>{ if(S.swap) setSwap(false); });
 $("#grid").addEventListener("dblclick",()=>{ S.contain=!S.contain; document.body.classList.toggle("contain",S.contain); });
 
 /* sheet */
@@ -687,6 +729,33 @@ async function useLens(id){
   }catch{ toast("العدسة دي مش شغالة"); }
 }
 
+/* ============ sound: volume boost + output device ============ */
+S.vol=1; let outId="";
+function volLink(l){
+  if(!l.tile||!l.stream) return; const v=l.tile.querySelector("video"); const at=l.stream.getAudioTracks()[0];
+  if(S.vol>1&&at){
+    try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); actx.resume();
+      if(!l.gain){ l.src=actx.createMediaStreamSource(new MediaStream([at])); l.gain=actx.createGain(); l.src.connect(l.gain).connect(actx.destination); }
+      l.gain.gain.value=S.vol; v.muted=true;
+    }catch{ v.muted=false; }
+  } else { dropGain(l); v.muted=false; }
+}
+function dropGain(l){ if(l.gain){ try{ l.src.disconnect(); l.gain.disconnect(); }catch{} l.gain=l.src=null; } }
+async function buildAud(){
+  const row=$("#outRow"); let outs=[];
+  if("setSinkId" in HTMLMediaElement.prototype){ try{ outs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audiooutput"); }catch{} }
+  if(outs.length>1){ row.classList.remove("hidden");
+    row.innerHTML=outs.map(d=>`<button class="chip lens${(d.deviceId===outId||(!outId&&d.deviceId==="default"))?" on":""}" data-id="${d.deviceId}">${(d.label||"سماعة").replace(/\(.*?\)/g,"").slice(0,26)}</button>`).join("");
+    row.onclick=e=>{ const b=e.target.closest(".chip"); if(b) setOut(b.dataset.id); };
+    $("#audNote").textContent="اختار السماعة اللي عايز الصوت يطلع منها.";
+  } else { row.classList.add("hidden");
+    $("#audNote").textContent=/Android|iPhone|iPad/i.test(navigator.userAgent)?"على الموبايل النظام هو اللي بيختار السماعة. لو الصوت واطي زوّد الشريط ده أو صوت الموبايل، ولو طالع من سماعة المكالمة الصغيرة جرّب تفصل أي سماعة بلوتوث.":"اسحب الشريط عشان تعلّي الصوت لحد 300%."; }
+}
+async function setOut(id){ outId=id; document.querySelectorAll("#grid video").forEach(v=>{ if(v.setSinkId) v.setSinkId(id).catch(()=>{}); }); try{ if(actx&&actx.setSinkId) await actx.setSinkId(id); }catch{} buildAud(); }
+$("#volR").oninput=e=>{ S.vol=parseFloat(e.target.value); $("#volV").textContent=Math.round(S.vol*100)+"%"; S.links.forEach(volLink); };
+$("#bAud").onclick=()=>{ const b=$("#audBox"); b.classList.toggle("hidden"); $("#bAud").classList.toggle("on"); if(!b.classList.contains("hidden")){ $("#fxBox").classList.add("hidden"); $("#bFx").classList.remove("on"); buildAud(); } };
+function updateRoomInfo(){ const t="بصمة الكود: "+(S.room||"").slice(0,4)+" — لازم تتطابق عند الاتنين. رقم جهازك في الأوضة: "+(S.slot||"-")+" (بيتعين تلقائي)."; const a=$("#roomInfo"); if(a) a.textContent=t; const w=document.getElementById("waitInfo"); if(w) w.textContent=t; }
+
 /* ============ chat ============ */
 function addMsg(who,text,me){
   const d=document.createElement("div"); d.className="msg"+(me?" me":""); const sm=document.createElement("small"); sm.textContent=who; const tx=document.createElement("span"); tx.textContent=text; d.append(sm,tx);
@@ -725,19 +794,21 @@ async function join(){
     S.code=code; S.room=await hashRoom(code); await openMedia();
   }catch(e){
     $("#joinBtn").disabled=false; $("#joinBtn").textContent="ادخل";
-    err.textContent=(e&&e.name==="NotAllowedError")?"محتاج تسمح للكاميرا والمايك من إعدادات المتصفح.":"مقدرتش أفتح الكاميرا أو المايك. اتأكد إن مفيش تطبيق تاني شغّال بيها.";
+    err.textContent=(e&&e.name==="NotAllowedError")?"محتاج تسمح للكاميرا والمايك من إعدادات المتصفح.":"مقدرتش أفتح الكاميرا أو المايك"+(e&&e.name?" ("+e.name+")":"")+". اتأكد إن مفيش تطبيق تاني شغّال بيها، وإن الرابط مفتوح من Chrome أو Safari مش من جوه تطبيق.";
     return;
   }
   if("Notification" in window&&Notification.permission==="default") try{ Notification.requestPermission(); }catch{}
+  try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); actx.resume(); }catch{}
   S.joined=true; S.t0=Date.now(); S.micOn=true; S.camOn=!!S.camTrack;
   $("#lobby").classList.add("hidden"); $("#call").classList.remove("hidden"); $("#joinBtn").disabled=false; $("#joinBtn").textContent="ادخل";
-  renderSelf(); markBtns(); layout(); wake(); keepAwake(); register();
+  renderSelf(); markBtns(); layout(); wake(); keepAwake(); loadTurn().then(register);
   history.replaceState(null,"",location.pathname);
 }
 async function keepAwake(){ try{ if("wakeLock" in navigator) S.wake=await navigator.wakeLock.request("screen"); }catch{} }
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&S.joined) keepAwake(); });
 function leave(){
-  S.joined=false; clearInterval(dialTimer); stopRing(); closeSheet(); $("#fxBox").classList.add("hidden"); $("#bFx").classList.remove("on"); $("#chat").classList.add("hidden");
+  S.swap=false; $("#self").classList.remove("big"); $("#grid").classList.remove("mini");
+  S.joined=false; clearInterval(dialTimer); stopRing(); closeSheet(); $("#fxBox").classList.add("hidden"); $("#audBox").classList.add("hidden"); $("#bAud").classList.remove("on"); $("#bFx").classList.remove("on"); $("#chat").classList.add("hidden");
   [...S.links.values()].forEach(l=>closeLink(l,true)); S.links.clear();
   try{ S.peer&&S.peer.destroy(); }catch{} S.peer=null;
   if(S.dig) stopDigital(); if(S.display) stopShare();
