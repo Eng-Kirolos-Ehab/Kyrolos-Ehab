@@ -6,6 +6,10 @@ export function makeCode() {
   return [...crypto.getRandomValues(new Uint8Array(6))].map(n => a[n % a.length]).join('');
 }
 
+// the peer library is slow to start up on phones, so it is fetched when a room is opened, not at page load
+let library;
+const loadPeer = () => library ||= new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src: 'vendor/peerjs.min.js', onload: ok, onerror: () => { library = null; no(); } })));
+
 export function connect({ code, host, onData, onStatus, onJoin }) {
   const conns = new Set();
   let peer, closed = false, timer;
@@ -38,7 +42,8 @@ export function connect({ code, host, onData, onStatus, onJoin }) {
       if (!conns.size) retry();
     });
   }
-  start();
+  const boot = () => loadPeer().then(start, () => { onStatus('error'); if (!closed) timer = setTimeout(boot, 3000); });
+  boot();
   return {
     send: d => { for (const c of conns) c.send(d); },
     close: () => { closed = true; clearTimeout(timer); peer?.destroy(); },

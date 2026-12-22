@@ -8,9 +8,8 @@
 <meta name="theme-color" content="#1a0c0c">
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Aref+Ruqaa:wght@700&display=swap">
-<link rel="stylesheet" href="style.css?v=1797961201">
+<link rel="stylesheet" href="style.css?v=1797967335">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
-<script src="vendor/peerjs.min.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -70,19 +69,20 @@
     <div class="hero"><img src="assets/orn/santa.webp" alt=""><img src="assets/orn/goldstar.webp" alt=""><img src="assets/orn/snowman.webp" alt=""></div>
     <h1>شجرتنا</h1>
     <p>زيّنوا شجرة الكريسماس سوا، كل واحد من ناحيته</p>
+    <p id="loading">⏳ بنحضّر الشجرة…</p>
     <input id="myName" maxlength="14" placeholder="اسمك" autocomplete="off">
     <h3>اختاروا الشجرة</h3>
     <div class="pick" id="startTrees"></div>
     <h3>واختاروا الأوضة</h3>
     <div class="pick" id="startRooms"></div>
-    <button class="primary" data-start="invite">💞 ابدأ وادعي شريكك</button>
-    <button data-start="solo">✨ ابدأ لوحدي</button>
-    <div class="join"><input id="joinCode" maxlength="6" placeholder="كود الدعوة" dir="ltr"><button data-start="join">ادخل</button></div>
+    <button class="primary" disabled data-start="invite">💞 ابدأ وادعي شريكك</button>
+    <button disabled data-start="solo">✨ ابدأ لوحدي</button>
+    <div class="join"><input id="joinCode" maxlength="6" placeholder="كود الدعوة" dir="ltr"><button disabled data-start="join">ادخل</button></div>
     <div class="row"><button data-start="resume" id="resumeBtn" hidden>↩️ كمّل اللي فات</button><button data-start="file">📂 افتح ملف محفوظ</button></div>
   </div>
 </section>
 <input type="file" id="fileIn" accept=".json" hidden>
 <input type="file" id="photoIn" accept="image/*" multiple hidden>
-<script type="module" src="js/main.js?v=1797961201"></script>
+<script type="module" src="js/main.js?v=1797967335"></script>
 </body>
 </html>

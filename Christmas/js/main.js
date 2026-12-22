@@ -1,10 +1,10 @@
-import { createFire, HEARTH } from './fire.js?v=1797961201';
+import { createFire, HEARTH } from './fire.js?v=1797967335';
 import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
-import * as C from './catalog.js?v=1797961201';
-import { buildModel, initThumbs, thumbnail, snapshot, gold } from './models.js?v=1797961201';
-import { Y0, Y1, spec, radius, pointOn, hang, makeTree, floorShadow, makeBase, makeGarlands, makeLeds } from './tree.js?v=1797961201';
-import { connect, makeCode } from './net.js?v=1797961201';
+import * as C from './catalog.js?v=1797967335';
+import { buildModel, initThumbs, thumbnail, snapshot, gold } from './models.js?v=1797967335';
+import { Y0, Y1, spec, radius, pointOn, hang, makeTree, floorShadow, makeBase, makeGarlands, makeLeds } from './tree.js?v=1797967335';
+import { connect, makeCode } from './net.js?v=1797967335';
 
 const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -45,6 +45,7 @@ function undo() {
 /* ================= 3D ================= */
 const stage = $('#stage'), canvas = $('#view'), roomImg = $('#room');
 const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+renderer.debug.checkShaderErrors = false;          // lets the phone compile shaders without stalling on each one
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 const envFor = r => new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
 const scene = new THREE.Scene();
@@ -742,16 +743,11 @@ document.addEventListener('click', e => { const a = e.target.closest('[data-act]
 
 const saved = (() => { try { return validState(JSON.parse(localStorage.getItem(KEY))); } catch { return null; } })();
 const choice = { tree: saved?.tree || 'classic', room: saved?.room || 4 };
-const treeShots = {};
-function treeShot(id) {
-  if (!treeShots[id]) { const t = makeTree(id); treeShots[id] = snapshot(t, 4); t.userData.dispose(); }
-  return treeShots[id];
-}
 function startPickers() {
   $('#startTrees').replaceChildren(...C.TREES.map(t => el('button', { className: choice.tree === t.id ? 'on' : '', onclick: () => { choice.tree = t.id; startPickers(); } },
-    el('img', { src: treeShot(t.id), alt: '' }), t.name)));
+    el('img', { src: `assets/trees/${t.id}.webp`, alt: '' }), t.name)));
   $('#startRooms').replaceChildren(...C.ROOMS.map(([id, name]) => el('button', { className: choice.room === id ? 'on' : '', onclick: () => { choice.room = id; startPickers(); } },
-    el('img', { src: `assets/rooms/room${id}.webp` }), name)));
+    el('img', { src: `assets/rooms/thumb${id}.webp`, alt: '' }), name)));
 }
 startPickers();
 $('#myName').value = me;
@@ -785,6 +781,9 @@ const invited = new URLSearchParams(location.search).get('room');
 const session = (() => { try { return JSON.parse(sessionStorage.getItem('xmas.room')); } catch { return null; } })();
 if (invited) { $('#joinCode').value = invited.toUpperCase().slice(0, 6); toast('اكتب اسمك ودوس "ادخل"'); }
 else if (session) { together(session.code, session.host); $('#start').hidden = true; }
+
+for (const b of document.querySelectorAll('#start button[disabled]')) b.disabled = false;
+$('#loading').remove();
 
 window.__tree = { get state() { return state; }, apply, get code() { return code; }, meshes };
 
