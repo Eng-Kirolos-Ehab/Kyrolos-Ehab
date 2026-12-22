@@ -41,8 +41,8 @@ async function viewsModel(id) {
     fetch(`assets/model/${id}.bin`).then(r => r.arrayBuffer()), loadImage(`assets/model/${id}.webp`)]);
   const [nv, nt] = new Uint32Array(buf, 0, 2);
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, 8, nv * 3), 3));
-  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, 8 + nv * 12, nt * 3), 1));
+  geo.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(buf, 8, nv * 3), q => q / 20000), 3));
+  geo.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, 8 + nv * 6, nt * 3), 1));
   geo.computeVertexNormals();
   const tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
   const mat = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.48, metalness: 0.05, clearcoat: 0.3, clearcoatRoughness: 0.4 });
@@ -55,6 +55,7 @@ async function viewsModel(id) {
       .replace('#include <map_fragment>', `
         vec3 n = normalize(vON);
         vec4 w = pow(max(vec4(n.z, -n.x, -n.z, n.x), 0.), vec4(18.)) + vec4(1e-4, 0., 0., 0.);
+        w.x *= 14.;
         w /= dot(w, vec4(1.));
         float v = clamp(vOP.y + .5, .002, .998);
         vec4 across = vec4(vOP.x, vOP.z, -vOP.x, -vOP.z);
