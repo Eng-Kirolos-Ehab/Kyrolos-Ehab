@@ -1,6 +1,6 @@
 // 3D builders for ornaments. Every model is ~1 unit tall, centred, front = +Z.
 import * as THREE from 'three';
-import { byId, METALS } from './catalog.js?v=1797949590';
+import { byId, METALS } from './catalog.js?v=1797961201';
 
 const cache = new Map();
 export const gold = new THREE.MeshStandardMaterial({ color: '#d9ab4a', metalness: 0.95, roughness: 0.25 });
@@ -17,7 +17,7 @@ function photoMaterial(tex, extra = {}) {
   const bump = new THREE.Texture(tex.image); bump.needsUpdate = true;
   return new THREE.MeshPhysicalMaterial({
     map: tex, bumpMap: bump, bumpScale: 3, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.06,
-    color: '#dddddd', roughness: 0.4, metalness: 0.16, clearcoat: 0.8, clearcoatRoughness: 0.18, alphaTest: 0.5, alphaToCoverage: true, ...extra,
+    color: '#dddddd', roughness: 0.4, metalness: 0.16, clearcoat: 0.8, clearcoatRoughness: 0.18, alphaTest: 0.5, alphaToCoverage: !new URLSearchParams(location.search).has('lite'), ...extra,
   });
 }
 function goldSide(material) {
@@ -37,8 +37,8 @@ function goldSide(material) {
 const goldWall = new THREE.MeshStandardMaterial({ color: '#c9962f', metalness: 0.75, roughness: 0.38, emissive: '#2a1c05', side: THREE.DoubleSide });
 // true 3D figures (tools/hull.py): a mesh plus the four views, blended on by surface direction
 async function viewsModel(id) {
-  const [meta, buf, img] = await Promise.all([fetch(`assets/model/${id}.json?v=1797949590`).then(r => { if (!r.ok) throw 0; return r.json(); }),
-    fetch(`assets/model/${id}.bin?v=1797949590`).then(r => r.arrayBuffer()), loadImage(`assets/model/${id}.webp?v=1797949590`)]);
+  const [meta, buf, img] = await Promise.all([fetch(`assets/model/${id}.json?v=1797961201`).then(r => { if (!r.ok) throw 0; return r.json(); }),
+    fetch(`assets/model/${id}.bin?v=1797961201`).then(r => r.arrayBuffer()), loadImage(`assets/model/${id}.webp?v=1797961201`)]);
   const [nv, nt] = new Uint32Array(buf, 0, 2);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(buf, 8, nv * 3), q => q / 20000), 3));
@@ -70,7 +70,7 @@ async function viewsModel(id) {
   const g = new THREE.Group(); g.add(new THREE.Mesh(geo, mat));
   return g;
 }
-const VIEWS = await fetch('assets/model/list.json?v=1797949590').then(r => r.json()).catch(() => []);
+const VIEWS = await fetch('assets/model/list.json?v=1797961201').then(r => r.json()).catch(() => []);
 function alphaOf(image, gw, gh) {
   const c = document.createElement('canvas'); c.width = gw; c.height = gh;
   const g = c.getContext('2d', { willReadFrequently: true });

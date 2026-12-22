@@ -1,6 +1,6 @@
 // The tree itself, what goes under it, garlands and LED strings.
 import * as THREE from 'three';
-import { TREES, GARLANDS, LEDS } from './catalog.js?v=1797949590';
+import { TREES, GARLANDS, LEDS } from './catalog.js?v=1797961201';
 
 export const Y0 = 0.42, Y1 = 3.92;          // foliage bottom / top
 export const spec = id => TREES.find(t => t.id === id) || TREES[0];
@@ -17,6 +17,8 @@ export const pointOn = (t, h, a, out = 0, v = new THREE.Vector3()) => {
   return v.set(Math.sin(a) * r, Y0 + h * (Y1 - Y0), Math.cos(a) * r);
 };
 
+// ?lite=1: plain cut-out foliage for GPUs that mangle coverage blending or hand-made mip chains
+const LITE = new URLSearchParams(location.search).has('lite');
 let seed = 1;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -57,6 +59,7 @@ function sprigTexture(t) {
     if (m.width === 1 && m.height === 1) break;
     w >>= 1; h >>= 1;
   }
+  if (LITE) return tex(c);
   const out = tex(c); out.mipmaps = mips; out.generateMipmaps = false; out.minFilter = THREE.LinearMipmapLinearFilter; out.anisotropy = 8;
   return out;
 }
@@ -203,7 +206,7 @@ export function makeTree(id) {
   const t = spec(id), group = new THREE.Group(), list = layoutBoughs(t);
   const map = sprigTexture(t);
   const pale = t.id === 'white' || t.id === 'gold';
-  const mat = new THREE.MeshLambertMaterial({ map, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: pale ? 0.1 : 0.05 });
+  const mat = new THREE.MeshLambertMaterial({ map, alphaTest: LITE ? 0.22 : 0.3, alphaToCoverage: !LITE, side: THREE.DoubleSide, vertexColors: true, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: pale ? 0.1 : 0.05 });
   // keep normals as authored on both faces so the underside is not black
   mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); };
   const geo = boughGeometry(), mesh = new THREE.InstancedMesh(geo, mat, list.length);

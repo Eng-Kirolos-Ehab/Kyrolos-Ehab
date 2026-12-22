@@ -1,10 +1,10 @@
-import { createFire, HEARTH } from './fire.js?v=1797949590';
+import { createFire, HEARTH } from './fire.js?v=1797961201';
 import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
-import * as C from './catalog.js?v=1797949590';
-import { buildModel, initThumbs, thumbnail, snapshot, gold } from './models.js?v=1797949590';
-import { Y0, Y1, spec, radius, pointOn, hang, makeTree, floorShadow, makeBase, makeGarlands, makeLeds } from './tree.js?v=1797949590';
-import { connect, makeCode } from './net.js?v=1797949590';
+import * as C from './catalog.js?v=1797961201';
+import { buildModel, initThumbs, thumbnail, snapshot, gold } from './models.js?v=1797961201';
+import { Y0, Y1, spec, radius, pointOn, hang, makeTree, floorShadow, makeBase, makeGarlands, makeLeds } from './tree.js?v=1797961201';
+import { connect, makeCode } from './net.js?v=1797961201';
 
 const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -787,3 +787,9 @@ if (invited) { $('#joinCode').value = invited.toUpperCase().slice(0, 6); toast('
 else if (session) { together(session.code, session.host); $('#start').hidden = true; }
 
 window.__tree = { get state() { return state; }, apply, get code() { return code; }, meshes };
+
+// shows what the phone is, so a screenshot tells why a tree looks wrong on it
+if (new URLSearchParams(location.search).has('lite')) {
+  const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+  document.body.append(el('div', { id: 'devinfo', dir: 'ltr', textContent: `${ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '?'} | tex ${gl.getParameter(gl.MAX_TEXTURE_SIZE)} | aa ${gl.getParameter(gl.SAMPLES)} | ${navigator.userAgent}` }));
+}
