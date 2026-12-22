@@ -79,8 +79,8 @@ const meshes = new Map(), seqs = new Map();
 
 function place(holder, item) {
   const t = spec(state.tree);
-  const size = (item.k === 'frame' ? 0.46 : 0.4) * item.s;
-  hang(t, item.h, item.a, size * 0.47, holder.position);        // tied to a real bough
+  const size = (item.k === 'frame' ? 0.46 : 0.36) * item.s;
+  hang(t, item.h, item.a, size * 0.47 + 0.05, holder.position);        // tied to a real bough
   holder.rotation.set(0, Math.atan2(holder.position.x, holder.position.z), 0);
 }
 const dotTexture = (stops) => {
@@ -100,6 +100,8 @@ function burst(at, count = 22) {
     s.scale.setScalar(0); sparks.push(s); world.add(s);
   }
 }
+const threadGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.075, 5).translate(0, 0.0375, 0);
+const threadMat = new THREE.MeshStandardMaterial({ color: '#e2b650', metalness: 0.7, roughness: 0.35, emissive: '#3a2805' });
 async function syncItem(id) {
   const item = state.items[id], seq = (seqs.get(id) || 0) + 1; seqs.set(id, seq);
   let holder = meshes.get(id);
@@ -113,6 +115,7 @@ async function syncItem(id) {
     if (holder) itemsGroup.remove(holder);
     holder = new THREE.Group(); holder.add(model);
     const shade = new THREE.Sprite(shadowMat); shade.position.set(0.03, -0.04, -0.09); holder.add(shade);
+    const thread = new THREE.Mesh(threadGeo, threadMat); holder.add(thread);
     holder.userData = { id, sig, born: born ? performance.now() : 0 };
     meshes.set(id, holder); itemsGroup.add(holder);
     if (born === false || born === undefined) holder.userData.born = 0; else setTimeout(() => burst(holder.position), 30);
@@ -120,9 +123,10 @@ async function syncItem(id) {
   const now = state.items[id]; if (!now) return;
   place(holder, now);
   const m = holder.children[0];
-  holder.userData.scale = (now.k === 'frame' ? 0.46 : 0.4) * now.s;
+  holder.userData.scale = (now.k === 'frame' ? 0.46 : 0.36) * now.s;
   holder.children[1].scale.setScalar(holder.userData.scale * 1.35);
   m.scale.setScalar(holder.userData.scale);
+  holder.children[2].position.y = holder.userData.scale * 0.46;
   holder.userData.tilt = now.tilt || 0;
 }
 

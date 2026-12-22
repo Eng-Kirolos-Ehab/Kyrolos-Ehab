@@ -144,7 +144,7 @@ function hooks(t) {
     if (b.dim < 0.75) continue;
     const len = Math.max(b.len, 0.13), tall = Math.min(len, 0.9), base = Y0 + THREE.MathUtils.clamp(b.h, 0, 0.99) * (Y1 - Y0);
     e.set(b.roll, b.a - Math.PI / 2, b.pitch, 'YZX');
-    for (const u of [0.6, 0.72, 0.84]) {
+    for (const u of [0.55, 0.66, 0.76]) {
       const p = new THREE.Vector3(u * len, (-0.13 * Math.sin(u * 2.2) + 0.17 * u * u * u) * tall, 0).applyEuler(e);
       p.y += base; out.push(p);
     }
@@ -154,14 +154,14 @@ function hooks(t) {
 }
 // Centre of a piece whose ring is `drop` above it, tied to the bough nearest to the wanted spot (h, a).
 export function hang(t, h, a, drop, v = new THREE.Vector3()) {
-  const want = pointOn(t, h, a, -0.06); want.y += drop;
+  const want = pointOn(t, Math.max(h, 0.11), a, -0.1); want.y += drop;
   let best = null, score = Infinity;
   for (const p of hooks(t)) {
     const d = (p.x - want.x) ** 2 + (p.y - want.y) ** 2 * 1.6 + (p.z - want.z) ** 2;
     if (d < score) { score = d; best = p; }
   }
   const out = Math.hypot(best.x, best.z) || 1;
-  v.set(best.x * (1 + 0.035 / out), best.y - drop, best.z * (1 + 0.035 / out));
+  v.set(best.x * (1 - 0.01 / out), best.y - drop, best.z * (1 - 0.01 / out));
   want.y -= drop;
   return v.lerp(want, 0.18);
 }
