@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>شجرتنا 🎄</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1a0c0c">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Aref+Ruqaa:wght@700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script src="vendor/peerjs.min.js"></script>
+</head>
+<body>
+<div id="stage">
+  <img id="room" alt="">
+  <video id="fire" muted loop playsinline hidden></video>
+  <div id="glow"></div>
+  <canvas id="view"></canvas>
+</div>
+
+<header id="bar">
+  <button data-act="menu" title="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  <button data-act="trees" title="الشجرة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l5 6h-3l5 6h-4l4 4H5l4-4H5l5-6H7z"/><path d="M12 19v3"/></svg><span>الشجرة</span></button>
+  <button data-act="rooms" title="الأوضة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-6 9 6v12"/><path d="M8 21v-7h8v7"/><path d="M12 19c-1.500 0-1.500-2 0-3.500 1.500 1.500 1.500 3.500 0 3.500z"/></svg><span>الأوضة</span></button>
+  <button data-act="share" id="shareBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-8-4.6-8-10.6A4.4 4.4 0 0 1 12 6.700a4.400 4.400 0 0 1 8 2.700C20 15.400 12 20 12 20z"/></svg><span id="netLabel">مع بعض</span></button>
+  <i class="gap"></i>
+  <button data-act="mood" title="نور / سهرة / ليل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/></svg></button>
+  <button data-act="undo" title="تراجع"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 6 6"/></svg></button>
+  <button data-act="shot" title="صورة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg></button>
+  <button data-act="save" title="حفظ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4"/><path d="M5 19h14"/></svg></button>
+</header>
+<button id="magic" data-act="show">✨ ولّع الشجرة</button>
+
+<div id="spin">
+  <button data-turn="-1" title="لف يمين">⟲</button>
+  <button data-turn="2" title="الناحية التانية">⇋</button>
+  <button data-turn="1" title="لف شمال">⟳</button>
+</div>
+<div id="trash">🗑️<span>اسحب هنا للمسح</span></div>
+<div id="selected" hidden>
+  <b id="selName"></b>
+  <label>الحجم<input id="selSize" type="range" min="0.5" max="2.4" step="0.05"></label>
+  <label>الميلان<input id="selTilt" type="range" min="-1.2" max="1.2" step="0.05"></label>
+  <label class="frameOnly">تكبير الصورة<input id="selZoom" type="range" min="1" max="3" step="0.05"></label>
+  <label class="frameOnly">تحريك الصورة<input id="selShift" type="range" min="-1" max="1" step="0.05"></label>
+  <div><button data-act="del">🗑️ امسح</button><button data-act="done">✓ تمام</button></div>
+</div>
+<div id="toast"></div>
+<div id="partner" hidden></div>
+
+<aside id="panel">
+  <button id="handle" title="صغّر / كبّر"></button>
+  <nav id="cats"></nav>
+  <div id="content">
+    <h2 id="catName"></h2>
+    <div id="options"></div>
+    <div id="grid"></div>
+  </div>
+</aside>
+
+<div id="modal" hidden><div class="sheet"><button class="x" data-act="close">✕</button><div id="modalBody"></div></div></div>
+
+<section id="start">
+  <div class="card">
+    <div class="hero"><img src="assets/orn/santa.webp" alt=""><img src="assets/orn/goldstar.webp" alt=""><img src="assets/orn/snowman.webp" alt=""></div>
+    <h1>شجرتنا</h1>
+    <p>زيّنوا شجرة الكريسماس سوا، كل واحد من ناحيته</p>
+    <input id="myName" maxlength="14" placeholder="اسمك" autocomplete="off">
+    <h3>اختاروا الشجرة</h3>
+    <div class="pick" id="startTrees"></div>
+    <h3>واختاروا الأوضة</h3>
+    <div class="pick" id="startRooms"></div>
+    <button class="primary" data-start="invite">💞 ابدأ وادعي شريكك</button>
+    <button data-start="solo">✨ ابدأ لوحدي</button>
+    <div class="join"><input id="joinCode" maxlength="6" placeholder="كود الدعوة" dir="ltr"><button data-start="join">ادخل</button></div>
+    <div class="row"><button data-start="resume" id="resumeBtn" hidden>↩️ كمّل اللي فات</button><button data-start="file">📂 افتح ملف محفوظ</button></div>
+  </div>
+</section>
+<input type="file" id="fileIn" accept=".json" hidden>
+<input type="file" id="photoIn" accept="image/*" multiple hidden>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
