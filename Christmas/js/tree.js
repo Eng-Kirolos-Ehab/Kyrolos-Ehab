@@ -4,9 +4,16 @@ import { TREES, GARLANDS, LEDS } from './catalog.js';
 
 export const Y0 = 0.42, Y1 = 3.92;          // foliage bottom / top
 export const spec = id => TREES.find(t => t.id === id) || TREES[0];
-export const radius = (t, h) => t.R * Math.pow(Math.max(0, 1 - h), t.p) + 0.045;
+const cone = (t, h) => t.R * Math.pow(Math.max(0, 1 - h), t.p) + 0.045;   // design silhouette
+// radius(): where the needles REALLY are at this height and angle, so nothing floats in the air
+export const radius = (t, h, a = 0) => {
+  const g = surface(t), y = THREE.MathUtils.clamp(h, 0, 1) * (HB - 1);
+  const x = ((a / (Math.PI * 2)) % 1 + 1) % 1 * AB;
+  const y0 = Math.floor(y), x0 = Math.floor(x) % AB, y1 = Math.min(y0 + 1, HB - 1), x1 = (x0 + 1) % AB, fy = y - y0, fx = x - Math.floor(x);
+  return (g[y0 * AB + x0] * (1 - fx) + g[y0 * AB + x1] * fx) * (1 - fy) + (g[y1 * AB + x0] * (1 - fx) + g[y1 * AB + x1] * fx) * fy;
+};
 export const pointOn = (t, h, a, out = 0, v = new THREE.Vector3()) => {
-  const r = radius(t, h) + out;
+  const r = radius(t, h, a) + out;
   return v.set(Math.sin(a) * r, Y0 + h * (Y1 - Y0), Math.cos(a) * r);
 };
 
@@ -100,18 +107,13 @@ const SHAPES = {
   gold: { tiers: 21, per: 7, droop: -0.12, lift: 0.6, jitter: 0.14, fill: 0.85 },
 };
 
-export function makeTree(id) {
-  seed = 7;
-  const t = spec(id), k = SHAPES[t.id], group = new THREE.Group();
-  const map = sprigTexture(t);
-  const pale = t.id === 'white' || t.id === 'gold';
-  const mat = new THREE.MeshLambertMaterial({ map, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: pale ? 0.1 : 0.05 });
-  // keep normals as authored on both faces so the underside is not black
-  mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); };
+function layoutBoughs(t) {
+  const keep = seed; seed = 11;
+  const k = SHAPES[t.id];
   const list = [];
   const add = (h, a, len, pitch, dim) => list.push({ h, a, len, pitch, dim });
   for (let tier = 0; tier < k.tiers; tier++) {
-    const h = 0.95 * (1 - Math.pow(1 - tier / k.tiers, 1.12)), r = radius(t, h);
+    const h = 0.95 * (1 - Math.pow(1 - tier / k.tiers, 1.12)), r = cone(t, h);
     const n = Math.max(4, Math.round(k.per * (0.45 + 0.75 * r / t.R)));
     const pitch = -k.droop + (k.droop + k.lift) * h;
     for (let i = 0; i < n; i++) {
@@ -121,24 +123,70 @@ export function makeTree(id) {
     // shorter, darker boughs between tiers give depth
     const next = 0.95 * (1 - Math.pow(1 - (tier + 0.5) / k.tiers, 1.12));
     for (let i = 0, m = Math.round(n * k.fill); i < m; i++)
-      add(next, (i + rnd()) / m * Math.PI * 2 + tier, radius(t, next) * (0.58 + rnd() * 0.24), pitch + 0.1 + (rnd() - 0.5) * 0.4, 0.5 + rnd() * 0.2);
+      add(next, (i + rnd()) / m * Math.PI * 2 + tier, cone(t, next) * (0.58 + rnd() * 0.24), pitch + 0.1 + (rnd() - 0.5) * 0.4, 0.5 + rnd() * 0.2);
   }
   // crown: ever shorter, steeper boughs around one upright leader
   for (let i = 0; i < 14; i++) add(0.9 + i / 14 * 0.085, i * 2.4, 0.27 - i * 0.012, 0.75 + i * 0.035, 1);
   add(0.945, 0, 0.3, Math.PI / 2, 1.1); add(0.945, Math.PI / 2, 0.27, Math.PI / 2, 1);
 
+  // small random twist per bough, fixed here so mesh and surface agree
+  for (const b of list) b.roll = (rnd() - 0.5) * 0.35;
+  seed = keep;
+  return list;
+}
+
+const HB = 48, AB = 36, surfaces = new Map();
+function surface(t) {
+  if (surfaces.has(t.id)) return surfaces.get(t.id);
+  const g = new Float32Array(HB * AB), p = new THREE.Vector3(), e = new THREE.Euler();
+  for (const b of layoutBoughs(t)) {
+    if (b.dim < 0.75) continue;                      // inner filler never carries ornaments
+    const len = Math.max(b.len, 0.13), tall = Math.min(len, 0.9), base = Y0 + THREE.MathUtils.clamp(b.h, 0, 0.99) * (Y1 - Y0);
+    e.set(b.roll, b.a - Math.PI / 2, b.pitch, 'YZX');
+    for (let u = 0.15; u <= 0.93; u += 0.06) {
+      p.set(u * len, (-0.13 * Math.sin(u * 2.2) + 0.17 * u * u * u) * tall, 0).applyEuler(e);
+      const row = Math.round((base + p.y - Y0) / (Y1 - Y0) * (HB - 1));
+      if (row < 0 || row >= HB) continue;
+      const col = Math.round((Math.atan2(p.x, p.z) / (Math.PI * 2) + 1) * AB) % AB, i = row * AB + col;
+      g[i] = Math.max(g[i], Math.hypot(p.x, p.z));
+    }
+  }
+  // fill the gaps between boughs, then smooth so garlands run cleanly
+  const at = (y, x) => g[THREE.MathUtils.clamp(y, 0, HB - 1) * AB + (x + AB) % AB];
+  for (let pass = 0; pass < 4; pass++) {
+    const n = g.slice();
+    for (let y = 0; y < HB; y++) for (let x = 0; x < AB; x++) {
+      let sum = 0, count = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const v = at(y + dy, x + dx); if (v > 0) { sum += v; count++; } }
+      if (count) n[y * AB + x] = pass < 2 ? Math.max(g[y * AB + x], sum / count) : sum / count;
+    }
+    g.set(n);
+  }
+  for (let y = 0; y < HB; y++) for (let x = 0; x < AB; x++) g[y * AB + x] = Math.max(0.05, Math.min(g[y * AB + x] || 0.05, cone(t, y / (HB - 1)) * 1.1));
+  surfaces.set(t.id, g);
+  return g;
+}
+
+export function makeTree(id) {
+  seed = 7;
+  const t = spec(id), group = new THREE.Group(), list = layoutBoughs(t);
+  const map = sprigTexture(t);
+  const pale = t.id === 'white' || t.id === 'gold';
+  const mat = new THREE.MeshLambertMaterial({ map, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: pale ? 0.1 : 0.05 });
+  // keep normals as authored on both faces so the underside is not black
+  mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); };
   const geo = boughGeometry(), mesh = new THREE.InstancedMesh(geo, mat, list.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();
   list.forEach((b, i) => {
     const h = THREE.MathUtils.clamp(b.h, 0, 0.99), len = Math.max(b.len, 0.13);
-    e.set((rnd() - 0.5) * 0.35, b.a - Math.PI / 2, b.pitch, 'YZX'); q.setFromEuler(e);
+    e.set(b.roll, b.a - Math.PI / 2, b.pitch, 'YZX'); q.setFromEuler(e);
     m.compose(new THREE.Vector3(0, Y0 + h * (Y1 - Y0), 0), q, new THREE.Vector3(len, Math.min(len, 0.9), Math.min(len * 1.05, 1.15)));
     mesh.setMatrixAt(i, m); mesh.setColorAt(i, col.setScalar(b.dim));
   });
   group.add(mesh);
   const heart = new THREE.ConeGeometry(1, 1, 40, 20, true), hp = heart.attributes.position;
   for (let i = 0; i < hp.count; i++) {
-    const h = hp.getY(i) + 0.5, r = radius(t, h) * (0.16 + rnd() * 0.16), a = Math.atan2(hp.getX(i), hp.getZ(i));
+    const h = hp.getY(i) + 0.5, r = cone(t, h) * (0.16 + rnd() * 0.16), a = Math.atan2(hp.getX(i), hp.getZ(i));
     hp.setXYZ(i, Math.sin(a) * r, Y0 + 0.2 + h * (Y1 - Y0 - 0.55), Math.cos(a) * r);
   }
   heart.computeVertexNormals();
@@ -224,7 +272,7 @@ export function makeGarlands(treeId, ids) {
   ids.forEach((id, k) => {
     const def = GARLANDS.find(x => x[0] === id); if (!def) return;
     const color = def[2], phase = k * 1.7;
-    const curve = new THREE.CatmullRomCurve3(spiral(t, 4.6, 240, 0.075 + k * 0.012, 0.03, phase));
+    const curve = new THREE.CatmullRomCurve3(spiral(t, 4.6, 240, -0.01 + k * 0.012, 0.03, phase));
     const metal = new THREE.MeshStandardMaterial({ color, metalness: id === 'pearls' ? 0.35 : 0.8, roughness: 0.22, emissive: color, emissiveIntensity: 0.08 });
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     if (id.startsWith('ribbon')) {
@@ -260,7 +308,7 @@ export function makeLeds(treeId, led) {
   const def = LEDS.find(x => x[0] === led.style); if (!def) return null;
   const t = spec(treeId), group = new THREE.Group();
   const turns = 7 + led.density * 2, n = 90 + led.density * 85;
-  const pts = spiral(t, turns, n, 0.035, 0.018, 0.9).sort((p, q) => p.y - q.y);
+  const pts = spiral(t, turns, n, -0.03, 0.018, 0.9).sort((p, q) => p.y - q.y);
   const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), seq = new Float32Array(n);
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.014, 6, 5), new THREE.MeshBasicMaterial({ toneMapped: false }), n);
   const m = new THREE.Matrix4(), c = new THREE.Color();

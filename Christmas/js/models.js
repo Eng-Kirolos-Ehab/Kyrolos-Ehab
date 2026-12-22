@@ -20,6 +20,20 @@ function photoMaterial(tex, extra = {}) {
     color: '#dddddd', roughness: 0.4, metalness: 0.16, clearcoat: 0.8, clearcoatRoughness: 0.18, alphaTest: 0.5, alphaToCoverage: true, ...extra,
   });
 }
+function goldSide(material) {
+  material.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vON;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvON = objectNormal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vON;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float side = 1. - smoothstep(.3, .62, abs(normalize(vON).z));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.56, .36, .08), side);`)
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, .85, side);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(.06, .04, .01), side);');
+  };
+  material.customProgramCacheKey = () => 'gold-side';
+  return material;
+}
 function alphaOf(image, gw, gh) {
   const c = document.createElement('canvas'); c.width = gw; c.height = gh;
   const g = c.getContext('2d', { willReadFrequently: true });
@@ -43,7 +57,7 @@ function inflate(image, depth) {
   for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) { const i = y * gw + x; relax(i, i - 1, 1); relax(i, i - gw, 1); relax(i, i - gw - 1, 1.41); relax(i, i - gw + 1, 1.41); }
   for (let y = gh - 2; y > 0; y--) for (let x = gw - 2; x > 0; x--) { const i = y * gw + x; relax(i, i + 1, 1); relax(i, i + gw, 1); relax(i, i + gw + 1, 1.41); relax(i, i + gw - 1, 1.41); }
   let max = 1; for (const v of d) if (v > max) max = v;
-  const R = max * 0.85;
+  const R = Math.min(max, 4.5);                 // only the edge is rounded: faces stay flat
   let z = new Float32Array(d.length);
   for (let i = 0; i < d.length; i++) { const k = Math.min(d[i] / R, 1); z[i] = Math.sqrt(k * (2 - k)); }
   for (let pass = 0; pass < 3; pass++) {
@@ -51,14 +65,38 @@ function inflate(image, depth) {
     for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) { const i = y * gw + x; if (d[i] > 0) n[i] = (z[i] * 2 + z[i - 1] + z[i + 1] + z[i - gw] + z[i + gw]) / 6; }
     z = n;
   }
-  const w = aspect, h = 1, T = depth * Math.min(w, h) * 0.5;
+  const snap = [], paint = [];
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+    const i = y * gw + x;
+    let px = x, py = y;
+    if (a[i] <= 127) {                       // just outside: slide to where alpha crosses 50%
+      let best = 0, bx = 0, by = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+        const j = (y + dy) * gw + x + dx;
+        if (x + dx >= 0 && x + dx < gw && y + dy >= 0 && y + dy < gh && a[j] > best) { best = a[j]; bx = dx; by = dy; }
+      }
+      if (best > 127) { const k = (127 - a[i]) / (best - a[i]); px += bx * k; py += by * k; }
+    }
+    let tx = x, ty = y;                      // walk a few cells inward for the colour
+    for (let step = 0; step < 4 && d[ty * gw + tx] < 3; step++) {
+      let best = d[ty * gw + tx], nx = tx, ny = ty;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const X = tx + dx, Y = ty + dy;
+        if (X >= 0 && X < gw && Y >= 0 && Y < gh && d[Y * gw + X] > best) { best = d[Y * gw + X]; nx = X; ny = Y; }
+      }
+      if (nx === tx && ny === ty) break;
+      tx = nx; ty = ny;
+    }
+    snap.push([px, py]); paint.push(a[i] > 127 && d[i] >= 3 ? [x, y] : [tx, ty]);
+  }
+  const w = aspect, h = 1, T = 0.035 + depth * 0.045;
   const pos = [], uv = [], idx = [];
   for (const side of [1, -1]) {
     const base = pos.length / 3;
     for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
-      const u = (x - 0.5) / (gw - 2), v = (y - 0.5) / (gh - 2);
-      pos.push((u - 0.5) * w, (0.5 - v) * h, side * z[y * gw + x] * T);
-      uv.push(u, 1 - v);
+      const [px, py] = snap[y * gw + x], [tx, ty] = paint[y * gw + x];
+      pos.push(((px - 0.5) / (gw - 2) - 0.5) * w, (0.5 - (py - 0.5) / (gh - 2)) * h, side * z[y * gw + x] * T);
+      uv.push((tx - 0.5) / (gw - 2), 1 - (ty - 0.5) / (gh - 2));
     }
     for (let y = 0; y < gh - 1; y++) for (let x = 0; x < gw - 1; x++) {
       const i = y * gw + x;
@@ -67,7 +105,8 @@ function inflate(image, depth) {
       if (side > 0) idx.push(p, r, q, q, r, s); else idx.push(p, q, r, q, s, r);
     }
   }
-  return geometry(pos, uv, idx);
+  const g = geometry(pos, uv, idx);
+  return g;
 }
 function geometry(pos, uv, idx) {
   const g = new THREE.BufferGeometry();
@@ -124,7 +163,7 @@ async function imageModel(def) {
     g.add(new THREE.Mesh(geo, photoMaterial(tex, { side: THREE.DoubleSide })));
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.008, 8, 20), gold);
     ring.position.y = ringY + 0.03; g.add(ring);
-  } else g.add(new THREE.Mesh(inflate(image, def.depth ?? 0.55), photoMaterial(tex)));
+  } else g.add(new THREE.Mesh(inflate(image, def.depth ?? 0.6), goldSide(photoMaterial(tex))));
   return g;
 }
 

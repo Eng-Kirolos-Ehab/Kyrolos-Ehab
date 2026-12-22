@@ -79,7 +79,7 @@ const meshes = new Map(), seqs = new Map();
 
 function place(holder, item) {
   const t = spec(state.tree);
-  pointOn(t, item.h, item.a, 0.07 + 0.08 * item.s, holder.position);
+  pointOn(t, item.h, item.a, -0.04 + 0.05 * item.s, holder.position);   // nestled in the needles
   holder.rotation.set(0, item.a, 0);
 }
 const dotTexture = (stops) => {
@@ -247,9 +247,6 @@ renderer.setAnimationLoop(() => {
     const age = u.born ? (now - u.born) / 450 : 1;
     if (age < 1) m.scale.setScalar(u.scale * (1 + Math.sin(age * Math.PI) * 0.3));
     else if (u.born) { m.scale.setScalar(u.scale); u.born = 0; }
-    let face = state.items[u.id]?.a + yaw; face = Math.atan2(Math.sin(face), Math.cos(face));
-    if (Number.isFinite(face) && Math.abs(face) < 1.9) h.rotation.y = state.items[u.id].a - face * 0.7;
-    else h.rotation.y = state.items[u.id]?.a ?? 0;
     m.rotation.z = u.tilt + Math.sin(time * 1.3 + i++ * 1.7) * 0.025 + (age < 1 ? Math.sin(age * 9) * 0.3 * (1 - age) : 0);
   }
   if (selRing.visible) {
@@ -291,7 +288,7 @@ function onTree(x, y) {
     p.copy(o).addScaledVector(d, s);
     const h = (p.y - Y0) / (Y1 - Y0);
     if (h < -0.03 || h > 1.02) return 1;
-    return Math.hypot(p.x, p.z) - radius(t, Math.max(0, h)) - slack;
+    return Math.hypot(p.x, p.z) - radius(t, Math.max(0, h), Math.atan2(p.x, p.z)) - slack;
   };
   const from = Math.max(0, o.length() - 4), to = o.length() + 4;
   for (let s = from; s < to; s += 0.025) if (f(s) <= 0) {
