@@ -1,10 +1,10 @@
-import { createFire, HEARTH } from './fire.js?v=1797949321';
+import { createFire, HEARTH } from './fire.js?v=1797949590';
 import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
-import * as C from './catalog.js?v=1797949321';
-import { buildModel, initThumbs, thumbnail, snapshot, gold } from './models.js?v=1797949321';
-import { Y0, Y1, spec, radius, pointOn, hang, makeTree, floorShadow, makeBase, makeGarlands, makeLeds } from './tree.js?v=1797949321';
-import { connect, makeCode } from './net.js?v=1797949321';
+import * as C from './catalog.js?v=1797949590';
+import { buildModel, initThumbs, thumbnail, snapshot, gold } from './models.js?v=1797949590';
+import { Y0, Y1, spec, radius, pointOn, hang, makeTree, floorShadow, makeBase, makeGarlands, makeLeds } from './tree.js?v=1797949590';
+import { connect, makeCode } from './net.js?v=1797949590';
 
 const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -624,7 +624,7 @@ function load(next, share = true) {
 }
 $('#fileIn').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { load(JSON.parse(await f.text())); $('#start').hidden = true; closeModal(); }
+  try { load(JSON.parse(await f.text())); $('#start').hidden = true; closeModal(); ensureRoom(); }
   catch { toast('مقدرتش أقرا الملف'); }
 });
 
@@ -674,6 +674,18 @@ function cursor(spot) {
   if (spot && now - lastCursor < 90) return;
   lastCursor = now; net?.send({ t: 'cursor', spot, name: me });
 }
+// the room code stays on screen; every visitor has a room a partner can join
+function roomBar() { $('#roomCode b').textContent = net ? code : '------'; }
+function ensureRoom() { if (!net) together(makeCode(), true); roomBar(); }
+async function invite() {
+  ensureRoom();
+  try { if (navigator.share) return await navigator.share({ title: 'شجرتنا 🎄', text: `تعالى نزيّن الشجرة سوا، الكود ${code}`, url: inviteLink() }); } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(inviteLink()); toast('لينك الدعوة اتنسخ، ابعته لشريكك 💌'); } catch { shareDialog(); }
+}
+async function copyCode() {
+  ensureRoom();
+  try { await navigator.clipboard.writeText(code); toast(`الكود ${code} اتنسخ`); } catch { toast(`الكود: ${code}`); }
+}
 function setStatus(s) {
   status = s;
   $('#netLabel').textContent = s === 'online' ? 'متوصلين' : s === 'off' ? 'مع بعض' : 'مستني…';
@@ -702,6 +714,7 @@ function together(roomCode, host) {
     onJoin: c => { c.send({ t: 'hello', name: me }); if (host) c.send({ t: 'state', state }); },
   });
   setStatus('waiting');
+  roomBar();
 }
 const inviteLink = () => `${location.origin}${location.pathname}?room=${code}`;
 function shareDialog() {
@@ -715,11 +728,12 @@ function shareDialog() {
     }),
     el('p', { textContent: status === 'online' ? `✅ متوصلين ${partnerName && 'مع ' + partnerName}` : '⏳ مستني شريكك يدخل… سيب الصفحة مفتوحة' }),
     local ? el('p', { textContent: '⚠️ اللينك ده بيشتغل على الجهاز ده بس. من الموبايل افتح عنوان الشبكة اللي ظهر في السيرفر.' }) : '',
-    wide('قطع الاتصال', () => { net.close(); net = null; sessionStorage.removeItem('xmas.room'); setStatus('off'); closeModal(); }));
+    wide('قطع الاتصال', () => { net.close(); net = null; sessionStorage.removeItem('xmas.room'); setStatus('off'); roomBar(); closeModal(); }));
 }
 
 /* ================= boot ================= */
 const actions = {
+  invite, copyCode,
   wide: () => { zoom = zoom < 1 ? 1 : contain(); pan = { x: 0, y: 0 }; if (zoom === contain() && zoom === 1) toast('الأوضة ظاهرة كلها'); $('#wide').classList.toggle('on', zoom < 1); layout(); },
   show: () => ceremony(), mood: () => { const order = ['day', 'evening', 'night'], next = order[(order.indexOf(state.mood) + 1) % 3]; set('mood', next); toast({ day: '☀️ نور', evening: '🌆 سهرة', night: '🌙 ليل' }[next]); }, menu: menuDialog, trees: treesDialog, rooms: roomsDialog, share: shareDialog, undo, shot: screenshot, save: saveDialog, close: closeModal,
   del: () => selected && apply({ t: 'del', id: selected }), done: () => select(null),
@@ -762,6 +776,7 @@ $('#start').addEventListener('click', e => {
     if (how === 'invite') shareDialog();
   }
   $('#start').hidden = true;
+  ensureRoom();
   layout();
 });
 

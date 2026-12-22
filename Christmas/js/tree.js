@@ -1,6 +1,6 @@
 // The tree itself, what goes under it, garlands and LED strings.
 import * as THREE from 'three';
-import { TREES, GARLANDS, LEDS } from './catalog.js?v=1797949321';
+import { TREES, GARLANDS, LEDS } from './catalog.js?v=1797949590';
 
 export const Y0 = 0.42, Y1 = 3.92;          // foliage bottom / top
 export const spec = id => TREES.find(t => t.id === id) || TREES[0];
@@ -352,7 +352,7 @@ export function makeLeds(treeId, led) {
   const def = LEDS.find(x => x[0] === led.style); if (!def) return null;
   const t = spec(treeId), group = new THREE.Group();
   const turns = 7 + led.density * 2, n = 90 + led.density * 85;
-  const pts = spiral(t, turns, n, -0.08, 0.018, 0.9).sort((p, q) => p.y - q.y);
+  const pts = spiral(t, turns, n, -0.015, 0.018, 0.9).sort((p, q) => p.y - q.y);
   const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), seq = new Float32Array(n);
   const flame = new THREE.LatheGeometry([[0, -0.052], [0.006, -0.042], [0.0135, -0.022], [0.0145, -0.006], [0.01, 0.008], [0, 0.008]].map(q => new THREE.Vector2(...q)), 8);
   const bulbs = new THREE.InstancedMesh(flame, new THREE.MeshBasicMaterial({ toneMapped: false }), n);
