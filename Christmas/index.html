@@ -14,8 +14,9 @@
 </head>
 <body>
 <div id="stage">
+  <div id="backdrop"></div>
   <img id="room" alt="">
-  <video id="fire" muted loop playsinline hidden></video>
+  <canvas id="fire"></canvas>
   <div id="glow"></div>
   <canvas id="view"></canvas>
 </div>
@@ -33,6 +34,7 @@
 </header>
 <button id="magic" data-act="show">✨ ولّع الشجرة</button>
 
+<button id="wide" data-act="wide" title="الأوضة كلها"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>الأوضة كلها</span></button>
 <div id="spin">
   <button data-turn="-1" title="لف يمين">⟲</button>
   <button data-turn="2" title="الناحية التانية">⇋</button>

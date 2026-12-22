@@ -69,7 +69,7 @@ async function viewsModel(id) {
   const g = new THREE.Group(); g.add(new THREE.Mesh(geo, mat));
   return g;
 }
-const VIEWS = ['santa'];
+const VIEWS = await fetch('assets/model/list.json').then(r => r.json()).catch(() => []);
 function alphaOf(image, gw, gh) {
   const c = document.createElement('canvas'); c.width = gw; c.height = gh;
   const g = c.getContext('2d', { willReadFrequently: true });

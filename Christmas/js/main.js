@@ -1,3 +1,4 @@
+import { createFire, HEARTH } from './fire.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
 import * as C from './catalog.js';
@@ -9,7 +10,6 @@ const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 10);
 const KEY = 'xmas.current', SLOTS = 'xmas.slots';
 const rooms = await (await fetch('assets/rooms/rooms.json')).json();
-const fireClips = await fetch('assets/fire/clips.json').then(r => r.json()).catch(() => []);
 
 /* ================= state ================= */
 const fresh = () => ({ v: 1, tree: 'classic', room: 4, base: 'basket', gifts: true, topper: null, garlands: [], led: { style: 'warm', mode: 'twinkle', density: 2 }, mood: 'evening', items: {}, photos: {} });
@@ -148,12 +148,9 @@ function syncScene(what) {
   if (all || what === 'topper') syncTop();
   if (all || what === 'room') {
     roomEnv(state.room);
-    fireVideo.hidden = true;
-    if (fireClips.includes(state.room)) fireVideo.src = `assets/fire/room${state.room}.mp4`;
-    else fireVideo.removeAttribute('src');
   }
   if (all || what === 'mood' || what === 'led') syncMood();
-  if (all || what === 'room') { roomImg.src = `assets/rooms/room${state.room}.webp`; layout(); }
+  if (all || what === 'room') { roomImg.src = `assets/rooms/room${state.room}.webp`; $('#backdrop').style.backgroundImage = `url(${roomImg.src})`; layout(); }
   renderPanel();
 }
 let ready = false;
@@ -169,19 +166,16 @@ async function syncAll() {
 const MOODS = { day: [1, 0.95, 1.7, 0.9, 0.55], evening: [0.62, 0.66, 1.15, 0.7, 1], night: [0.27, 0.3, 0.55, 0.42, 1.5] };  // room, sky light, key light, reflections, halo
 function syncMood() {
   const [room, sky, sun, env, halo] = MOODS[state.mood] || MOODS.evening;
-  roomImg.style.filter = fireVideo.style.filter = room === 1 ? 'none' : `brightness(${room}) saturate(1.08)`;
+  roomImg.style.filter = fireCanvas.style.filter = room === 1 ? 'none' : `brightness(${room}) saturate(1.08)`;
   hemi.intensity = sky; key.intensity = sun; scene.environmentIntensity = env;
   if (ledObj) { ledObj.userData.uniforms.power.value = halo; tint.intensity = 1.6 + halo * 2.4; }
 }
 
 /* ---------- framing: the 3D tree stands on the floor of the room photo ---------- */
+const contain = () => { const r = rooms.find(x => x.id === state.room), w = stage.clientWidth, h = stage.clientHeight; return Math.min(w / r.w, h / r.h) / Math.max(w / r.w, h / r.h); };   // zoom at which the whole photo shows
 let zoom = 1, pan = { x: 0, y: 0 }, ppu = 100;
-// Optional real fire footage: assets/fire/room<N>.mp4 covers exactly this rectangle of the photo.
-const CLIP = { 1: [350, 540, 420, 236], 2: [0, 540, 416, 234], 3: [50, 500, 480, 270], 4: [350, 470, 480, 270] };
-const fireVideo = $('#fire');
-fireVideo.addEventListener('loadeddata', () => { fireVideo.hidden = false; fireVideo.play().catch(() => { }); layout(); });
-fireVideo.addEventListener('error', () => fireVideo.hidden = true);
-addEventListener('pointerdown', () => { if (!fireVideo.hidden && fireVideo.paused) fireVideo.play().catch(() => { }); });
+const fireCanvas = $('#fire'), fire3d = createFire(fireCanvas);
+roomImg.addEventListener('load', () => { fire3d.load(roomImg, state.room); layout(); });
 const FIRE = { 1: [563, 700], 2: [130, 700], 3: [235, 670], 4: [590, 670] };
 function layout() {
   const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
@@ -197,15 +191,17 @@ function layout() {
   const top = THREE.MathUtils.clamp(floor - r.base * cover, h - r.h * cover, 0);
   const sx = left + r.x * cover, sy = top + r.base * cover;
   const Z = (px, c, p) => c + (px - c) * zoom + p;
-  const bx = Z(left, w / 2, pan.x), by = Z(top, h / 2, pan.y);
+  // zooming out slides towards the full photo, centred, with the tree at its true size in the room
+  const k = zoom < 1 ? Math.min(1, (1 - zoom) / Math.max(0.001, 1 - contain())) : 0, mix = THREE.MathUtils.lerp;
+  const bx = mix(Z(left, w / 2, pan.x), (w - r.w * cover * zoom) / 2, k), by = mix(Z(top, h / 2, pan.y), (h - r.h * cover * zoom) / 2, k);
   roomImg.style.width = r.w + 'px';
   roomImg.style.transform = `translate(${bx}px,${by}px) scale(${cover * zoom})`;
-  const [cx, cy, cw, ch] = CLIP[state.room];
-  Object.assign(fireVideo.style, { width: cw + 'px', height: ch + 'px', transform: `translate(${bx + cx * cover * zoom}px,${by + cy * cover * zoom}px) scale(${cover * zoom})` });
+  const [x0, y0, x1, y1] = HEARTH[state.room];
+  Object.assign(fireCanvas.style, { width: x1 - x0 + 'px', height: y1 - y0 + 'px', transform: `translate(${bx + x0 * cover * zoom}px,${by + y0 * cover * zoom}px) scale(${cover * zoom})` });
   const fire = FIRE[state.room], glow = $('#glow').style;
   glow.left = bx + fire[0] * cover * zoom + 'px'; glow.top = by + fire[1] * cover * zoom + 'px';
-  ppu = hpx / total * zoom;
-  const X = Z(sx, w / 2, pan.x), Y = Z(sy, h / 2, pan.y);
+  ppu = mix(hpx / total * zoom, (r.base - r.top) * cover * zoom / total, k);
+  const X = bx + r.x * cover * zoom, Y = by + r.base * cover * zoom;
   const dist = h / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * ppu);
   camera.aspect = w / h;
   camera.position.set(0, 2.1, dist);
@@ -255,12 +251,13 @@ renderer.setAnimationLoop(() => {
     if (h) { selRing.position.copy(h.position); selRing.rotation.copy(h.rotation); selRing.scale.setScalar(h.userData.scale * 1.25 + Math.sin(time * 5) * 0.012); }
   }
   renderer.render(scene, camera);
+  fire3d.frame(time);
 });
 let show = 0;
 function ceremony(local = true) {
   if (!state.led.style) return toast('شغّلوا الليد الأول 💡');
   select(null); show = performance.now(); yawTo = Math.round(yawTo / (Math.PI * 2)) * Math.PI * 2;
-  roomImg.style.filter = fireVideo.style.filter = 'brightness(.12)'; hemi.intensity = 0.14; key.intensity = 0.2; scene.environmentIntensity = 0.18; tint.intensity = 0.3;
+  roomImg.style.filter = fireCanvas.style.filter = 'brightness(.12)'; hemi.intensity = 0.14; key.intensity = 0.2; scene.environmentIntensity = 0.18; tint.intensity = 0.3;
   setTimeout(() => toast('✨ ميري كريسماس ✨'), 4800);
   if (local) net?.send({ t: 'show' });
 }
@@ -414,8 +411,8 @@ stage.addEventListener('pointermove', e => {
   if (gesture.type === 'pinch') {
     if (pointers.size < 2) return;
     const [a, b] = [...pointers.values()];
-    zoom = THREE.MathUtils.clamp(gesture.z * Math.hypot(a.x - b.x, a.y - b.y) / gesture.d, 1, 3);
-    pan = zoom === 1 ? { x: 0, y: 0 } : { x: gesture.pan.x + (a.x + b.x) / 2 - gesture.mx, y: gesture.pan.y + (a.y + b.y) / 2 - gesture.my };
+    zoom = THREE.MathUtils.clamp(gesture.z * Math.hypot(a.x - b.x, a.y - b.y) / gesture.d, contain(), 3);
+    pan = zoom <= 1 ? { x: 0, y: 0 } : { x: gesture.pan.x + (a.x + b.x) / 2 - gesture.mx, y: gesture.pan.y + (a.y + b.y) / 2 - gesture.my };
     return layout();
   }
   const dx = e.clientX - gesture.x;
@@ -452,8 +449,8 @@ stage.addEventListener('pointerup', e => release(e, false));
 stage.addEventListener('pointercancel', e => release(e, true));
 stage.addEventListener('wheel', e => {
   e.preventDefault();
-  zoom = THREE.MathUtils.clamp(zoom * (e.deltaY < 0 ? 1.12 : 0.89), 1, 3);
-  if (zoom === 1) pan = { x: 0, y: 0 };
+  zoom = THREE.MathUtils.clamp(zoom * (e.deltaY < 0 ? 1.12 : 0.89), contain(), 3);
+  if (zoom <= 1) pan = { x: 0, y: 0 };
   else {
     const b = stage.getBoundingClientRect(), k = e.deltaY < 0 ? 0.12 : -0.11;
     pan.x -= (e.clientX - b.left - b.width / 2 - pan.x) * k; pan.y -= (e.clientY - b.top - b.height / 2 - pan.y) * k;
@@ -595,6 +592,8 @@ function screenshot() {
   const r = roomImg.getBoundingClientRect();
   x.filter = roomImg.style.filter || 'none';
   x.drawImage(roomImg, (r.left - b.left) * k, (r.top - b.top) * k, r.width * k, r.height * k);
+  const f = fireCanvas.getBoundingClientRect();
+  x.drawImage(fireCanvas, (f.left - b.left) * k, (f.top - b.top) * k, f.width * k, f.height * k);
   x.filter = 'none';
   const ring = selRing.visible; selRing.visible = false;
   renderer.render(scene, camera); x.drawImage(canvas, 0, 0, c.width, c.height); selRing.visible = ring;
@@ -717,6 +716,7 @@ function shareDialog() {
 
 /* ================= boot ================= */
 const actions = {
+  wide: () => { zoom = zoom < 1 ? 1 : contain(); pan = { x: 0, y: 0 }; if (zoom === contain() && zoom === 1) toast('الأوضة ظاهرة كلها'); $('#wide').classList.toggle('on', zoom < 1); layout(); },
   show: () => ceremony(), mood: () => { const order = ['day', 'evening', 'night'], next = order[(order.indexOf(state.mood) + 1) % 3]; set('mood', next); toast({ day: '☀️ نور', evening: '🌆 سهرة', night: '🌙 ليل' }[next]); }, menu: menuDialog, trees: treesDialog, rooms: roomsDialog, share: shareDialog, undo, shot: screenshot, save: saveDialog, close: closeModal,
   del: () => selected && apply({ t: 'del', id: selected }), done: () => select(null),
 };
