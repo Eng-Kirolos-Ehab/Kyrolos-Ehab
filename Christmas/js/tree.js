@@ -135,6 +135,37 @@ function layoutBoughs(t) {
   return list;
 }
 
+// Real places on real boughs where a ring can be tied.
+const hookCache = new Map();
+function hooks(t) {
+  if (hookCache.has(t.id)) return hookCache.get(t.id);
+  const out = [], e = new THREE.Euler();
+  for (const b of layoutBoughs(t)) {
+    if (b.dim < 0.75) continue;
+    const len = Math.max(b.len, 0.13), tall = Math.min(len, 0.9), base = Y0 + THREE.MathUtils.clamp(b.h, 0, 0.99) * (Y1 - Y0);
+    e.set(b.roll, b.a - Math.PI / 2, b.pitch, 'YZX');
+    for (const u of [0.6, 0.72, 0.84]) {
+      const p = new THREE.Vector3(u * len, (-0.13 * Math.sin(u * 2.2) + 0.17 * u * u * u) * tall, 0).applyEuler(e);
+      p.y += base; out.push(p);
+    }
+  }
+  hookCache.set(t.id, out);
+  return out;
+}
+// Centre of a piece whose ring is `drop` above it, tied to the bough nearest to the wanted spot (h, a).
+export function hang(t, h, a, drop, v = new THREE.Vector3()) {
+  const want = pointOn(t, h, a, -0.06); want.y += drop;
+  let best = null, score = Infinity;
+  for (const p of hooks(t)) {
+    const d = (p.x - want.x) ** 2 + (p.y - want.y) ** 2 * 1.6 + (p.z - want.z) ** 2;
+    if (d < score) { score = d; best = p; }
+  }
+  const out = Math.hypot(best.x, best.z) || 1;
+  v.set(best.x * (1 + 0.035 / out), best.y - drop, best.z * (1 + 0.035 / out));
+  want.y -= drop;
+  return v.lerp(want, 0.18);
+}
+
 const HB = 48, AB = 36, surfaces = new Map();
 function surface(t) {
   if (surfaces.has(t.id)) return surfaces.get(t.id);
@@ -272,7 +303,7 @@ export function makeGarlands(treeId, ids) {
   ids.forEach((id, k) => {
     const def = GARLANDS.find(x => x[0] === id); if (!def) return;
     const color = def[2], phase = k * 1.7;
-    const curve = new THREE.CatmullRomCurve3(spiral(t, 4.6, 240, -0.01 + k * 0.012, 0.03, phase));
+    const curve = new THREE.CatmullRomCurve3(spiral(t, 4.6, 240, -0.08 + k * 0.014, 0.03, phase));
     const metal = new THREE.MeshStandardMaterial({ color, metalness: id === 'pearls' ? 0.35 : 0.8, roughness: 0.22, emissive: color, emissiveIntensity: 0.08 });
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     if (id.startsWith('ribbon')) {
@@ -308,7 +339,7 @@ export function makeLeds(treeId, led) {
   const def = LEDS.find(x => x[0] === led.style); if (!def) return null;
   const t = spec(treeId), group = new THREE.Group();
   const turns = 7 + led.density * 2, n = 90 + led.density * 85;
-  const pts = spiral(t, turns, n, -0.03, 0.018, 0.9).sort((p, q) => p.y - q.y);
+  const pts = spiral(t, turns, n, -0.08, 0.018, 0.9).sort((p, q) => p.y - q.y);
   const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), seq = new Float32Array(n);
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.014, 6, 5), new THREE.MeshBasicMaterial({ toneMapped: false }), n);
   const m = new THREE.Matrix4(), c = new THREE.Color();

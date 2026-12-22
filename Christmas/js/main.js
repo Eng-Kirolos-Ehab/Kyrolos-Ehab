@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
 import * as C from './catalog.js';
 import { buildModel, initThumbs, thumbnail, snapshot, gold } from './models.js';
-import { Y0, Y1, spec, radius, pointOn, makeTree, floorShadow, makeBase, makeGarlands, makeLeds } from './tree.js';
+import { Y0, Y1, spec, radius, pointOn, hang, makeTree, floorShadow, makeBase, makeGarlands, makeLeds } from './tree.js';
 import { connect, makeCode } from './net.js';
 
 const $ = s => document.querySelector(s);
@@ -79,8 +79,9 @@ const meshes = new Map(), seqs = new Map();
 
 function place(holder, item) {
   const t = spec(state.tree);
-  pointOn(t, item.h, item.a, -0.04 + 0.05 * item.s, holder.position);   // nestled in the needles
-  holder.rotation.set(0, item.a, 0);
+  const size = (item.k === 'frame' ? 0.46 : 0.4) * item.s;
+  hang(t, item.h, item.a, size * 0.47, holder.position);        // tied to a real bough
+  holder.rotation.set(0, Math.atan2(holder.position.x, holder.position.z), 0);
 }
 const dotTexture = (stops) => {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -251,7 +252,7 @@ renderer.setAnimationLoop(() => {
   }
   if (selRing.visible) {
     const h = meshes.get(selected);
-    if (h) { selRing.position.copy(h.position); selRing.rotation.set(0, state.items[selected].a, 0); selRing.scale.setScalar(h.userData.scale * 1.25 + Math.sin(time * 5) * 0.012); }
+    if (h) { selRing.position.copy(h.position); selRing.rotation.copy(h.rotation); selRing.scale.setScalar(h.userData.scale * 1.25 + Math.sin(time * 5) * 0.012); }
   }
   renderer.render(scene, camera);
 });

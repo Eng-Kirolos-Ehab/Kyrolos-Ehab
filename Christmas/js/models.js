@@ -16,17 +16,17 @@ function photoMaterial(tex, extra = {}) {
   // bump from the painted detail = carved relief; clearcoat = glazed ornament
   const bump = new THREE.Texture(tex.image); bump.needsUpdate = true;
   return new THREE.MeshPhysicalMaterial({
-    map: tex, bumpMap: bump, bumpScale: 2.2, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.12,
+    map: tex, bumpMap: bump, bumpScale: 3, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.06,
     color: '#dddddd', roughness: 0.4, metalness: 0.16, clearcoat: 0.8, clearcoatRoughness: 0.18, alphaTest: 0.5, alphaToCoverage: true, ...extra,
   });
 }
 function goldSide(material) {
   material.onBeforeCompile = sh => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vON;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvON = objectNormal;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vON;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rim; varying float vRim; varying vec3 vON;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRim = rim; vON = objectNormal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRim; varying vec3 vON;')
       .replace('#include <map_fragment>', `#include <map_fragment>
-        float side = 1. - smoothstep(.3, .62, abs(normalize(vON).z));
+        float side = max(smoothstep(.45, .9, vRim), 1. - smoothstep(.22, .45, abs(normalize(vON).z)));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.56, .36, .08), side);`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, .85, side);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(.06, .04, .01), side);');
@@ -44,7 +44,7 @@ function alphaOf(image, gw, gh) {
 }
 
 // Puffed solid following the exact silhouette of the cut-out.
-function inflate(image, depth) {
+function inflate(image, depth, relief) {
   const aspect = image.width / image.height, N = 128;
   const gw = Math.max(12, Math.round(aspect >= 1 ? N : N * aspect)) + 2;
   const gh = Math.max(12, Math.round(aspect >= 1 ? N / aspect : N)) + 2;
@@ -90,12 +90,28 @@ function inflate(image, depth) {
     snap.push([px, py]); paint.push(a[i] > 127 && d[i] >= 3 ? [x, y] : [tx, ty]);
   }
   const w = aspect, h = 1, T = 0.035 + depth * 0.045;
+  // depth map resampled onto the grid, lightly smoothed
+  let bulge = new Float32Array(gw * gh);
+  if (relief) {
+    const c = document.createElement('canvas'); c.width = gw - 2; c.height = gh - 2;
+    const g2 = c.getContext('2d', { willReadFrequently: true }); g2.drawImage(relief, 0, 0, gw - 2, gh - 2);
+    const px = g2.getImageData(0, 0, gw - 2, gh - 2).data;
+    for (let y = 0; y < gh - 2; y++) for (let x = 0; x < gw - 2; x++) bulge[(y + 1) * gw + x + 1] = px[(y * (gw - 2) + x) * 4] / 255;
+    for (let pass = 0; pass < 2; pass++) {
+      const n = bulge.slice();
+      for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) { const i = y * gw + x; if (a[i] > 127) n[i] = (bulge[i] * 4 + bulge[i - 1] + bulge[i + 1] + bulge[i - gw] + bulge[i + gw]) / 8; }
+      bulge = n;
+    }
+  }
+  const lift = Math.min(w, h) * (0.04 + depth * 0.085), rim = [];
   const pos = [], uv = [], idx = [];
   for (const side of [1, -1]) {
     const base = pos.length / 3;
     for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
       const [px, py] = snap[y * gw + x], [tx, ty] = paint[y * gw + x];
-      pos.push(((px - 0.5) / (gw - 2) - 0.5) * w, (0.5 - (py - 0.5) / (gh - 2)) * h, side * z[y * gw + x] * T);
+      const i = y * gw + x, ease = Math.min(1, d[i] / 5);
+      pos.push(((px - 0.5) / (gw - 2) - 0.5) * w, (0.5 - (py - 0.5) / (gh - 2)) * h, side * (z[i] * T + bulge[i] * lift * ease * (2 - ease)));
+      rim.push(d[i] < 2.2 ? 1 : 0);
       uv.push((tx - 0.5) / (gw - 2), 1 - (ty - 0.5) / (gh - 2));
     }
     for (let y = 0; y < gh - 1; y++) for (let x = 0; x < gw - 1; x++) {
@@ -105,8 +121,9 @@ function inflate(image, depth) {
       if (side > 0) idx.push(p, r, q, q, r, s); else idx.push(p, q, r, q, s, r);
     }
   }
-  const g = geometry(pos, uv, idx);
-  return g;
+  const geo = geometry(pos, uv, idx);
+  geo.setAttribute('rim', new THREE.Float32BufferAttribute(rim, 1));
+  return geo;
 }
 function geometry(pos, uv, idx) {
   const g = new THREE.BufferGeometry();
@@ -157,13 +174,14 @@ function lathe(image) {
 
 async function imageModel(def) {
   const image = await loadImage(`assets/orn/${def.id}.webp`);
+  const relief = def.lathe ? null : await loadImage(`assets/depth/${def.id}.png`).catch(() => null);
   const tex = texture(image), g = new THREE.Group();
   if (def.lathe) {
     const { geo, ringY } = lathe(image);
     g.add(new THREE.Mesh(geo, photoMaterial(tex, { side: THREE.DoubleSide })));
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.008, 8, 20), gold);
     ring.position.y = ringY + 0.03; g.add(ring);
-  } else g.add(new THREE.Mesh(inflate(image, def.depth ?? 0.6), goldSide(photoMaterial(tex))));
+  } else g.add(new THREE.Mesh(inflate(image, def.depth ?? 0.6, relief), goldSide(photoMaterial(tex))));
   return g;
 }
 
