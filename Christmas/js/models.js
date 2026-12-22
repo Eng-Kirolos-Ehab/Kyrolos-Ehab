@@ -26,7 +26,7 @@ function goldSide(material) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRim = rim; vON = objectNormal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRim; varying vec3 vON;')
       .replace('#include <map_fragment>', `#include <map_fragment>
-        float side = max(smoothstep(.45, .9, vRim), 1. - smoothstep(.22, .45, abs(normalize(vON).z)));
+        float side = smoothstep(.35, .75, vRim);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.56, .36, .08), side);`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, .85, side);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(.06, .04, .01), side);');
@@ -34,6 +34,7 @@ function goldSide(material) {
   material.customProgramCacheKey = () => 'gold-side';
   return material;
 }
+const goldWall = new THREE.MeshStandardMaterial({ color: '#c9962f', metalness: 0.75, roughness: 0.38, emissive: '#2a1c05', side: THREE.DoubleSide });
 function alphaOf(image, gw, gh) {
   const c = document.createElement('canvas'); c.width = gw; c.height = gh;
   const g = c.getContext('2d', { willReadFrequently: true });
@@ -89,7 +90,7 @@ function inflate(image, depth, relief) {
     }
     snap.push([px, py]); paint.push(a[i] > 127 && d[i] >= 3 ? [x, y] : [tx, ty]);
   }
-  const w = aspect, h = 1, T = 0.035 + depth * 0.045;
+  const w = aspect, h = 1, T = 0.025 + depth * 0.035;
   // depth map resampled onto the grid, lightly smoothed
   let bulge = new Float32Array(gw * gh);
   if (relief) {
@@ -103,14 +104,14 @@ function inflate(image, depth, relief) {
       bulge = n;
     }
   }
-  const lift = Math.min(w, h) * (0.04 + depth * 0.085), rim = [];
+  const lift = Math.min(w, h) * (0.03 + depth * 0.065), D = T + lift * 0.9, rim = [];
   const pos = [], uv = [], idx = [];
   for (const side of [1, -1]) {
     const base = pos.length / 3;
     for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
       const [px, py] = snap[y * gw + x], [tx, ty] = paint[y * gw + x];
       const i = y * gw + x, ease = Math.min(1, d[i] / 5);
-      pos.push(((px - 0.5) / (gw - 2) - 0.5) * w, (0.5 - (py - 0.5) / (gh - 2)) * h, side * (z[i] * T + bulge[i] * lift * ease * (2 - ease)));
+      pos.push(((px - 0.5) / (gw - 2) - 0.5) * w, (0.5 - (py - 0.5) / (gh - 2)) * h, side * (d[i] < 1.5 ? D : z[i] * T + bulge[i] * lift * 0.9 * ease * (2 - ease)));
       rim.push(d[i] < 2.2 ? 1 : 0);
       uv.push((tx - 0.5) / (gw - 2), 1 - (ty - 0.5) / (gh - 2));
     }
@@ -121,8 +122,35 @@ function inflate(image, depth, relief) {
       if (side > 0) idx.push(p, r, q, q, r, s); else idx.push(p, q, r, q, s, r);
     }
   }
+  const used = (x, y) => x >= 0 && y >= 0 && x < gw - 1 && y < gh - 1 &&
+    (a[y * gw + x] > 127 || a[y * gw + x + 1] > 127 || a[(y + 1) * gw + x] > 127 || a[(y + 1) * gw + x + 1] > 127);
+  const sp = [], si = [], wall = new Map();
+  const post = i => {                      // shared front/back pair per outline point, so the wall shades smoothly
+    let n = wall.get(i);
+    if (n === undefined) {
+      n = sp.length / 3;
+      const [px, py] = snap[i];
+      for (const side of [1, -1]) sp.push(((px - 0.5) / (gw - 2) - 0.5) * w, (0.5 - (py - 0.5) / (gh - 2)) * h, side * D);
+      wall.set(i, n);
+    }
+    return n;
+  };
+  for (let y = 0; y < gh - 1; y++) for (let x = 0; x < gw - 1; x++) {
+    if (!used(x, y)) continue;
+    const tl = y * gw + x, tr = tl + 1, bl = tl + gw, br = bl + 1;
+    for (const [open, from, to] of [[!used(x - 1, y), tl, bl], [!used(x, y + 1), bl, br], [!used(x + 1, y), br, tr], [!used(x, y - 1), tr, tl]]) {
+      if (!open) continue;
+      const u = post(from), v = post(to);
+      si.push(u, u + 1, v + 1, u, v + 1, v);
+    }
+  }
+  const side = new THREE.BufferGeometry();
+  side.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+  side.setIndex(si);
+  side.computeVertexNormals();
   const geo = geometry(pos, uv, idx);
   geo.setAttribute('rim', new THREE.Float32BufferAttribute(rim, 1));
+  geo.userData.side = side;
   return geo;
 }
 function geometry(pos, uv, idx) {
@@ -181,7 +209,10 @@ async function imageModel(def) {
     g.add(new THREE.Mesh(geo, photoMaterial(tex, { side: THREE.DoubleSide })));
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.008, 8, 20), gold);
     ring.position.y = ringY + 0.03; g.add(ring);
-  } else g.add(new THREE.Mesh(inflate(image, def.depth ?? 0.6, relief), goldSide(photoMaterial(tex))));
+  } else {
+    const geo = inflate(image, def.depth ?? 0.6, relief);
+    g.add(new THREE.Mesh(geo, goldSide(photoMaterial(tex))), new THREE.Mesh(geo.userData.side, goldWall));
+  }
   return g;
 }
 
