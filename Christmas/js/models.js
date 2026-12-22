@@ -35,6 +35,41 @@ function goldSide(material) {
   return material;
 }
 const goldWall = new THREE.MeshStandardMaterial({ color: '#c9962f', metalness: 0.75, roughness: 0.38, emissive: '#2a1c05', side: THREE.DoubleSide });
+// true 3D figures (tools/hull.py): a mesh plus the four views, blended on by surface direction
+async function viewsModel(id) {
+  const [meta, buf, img] = await Promise.all([fetch(`assets/model/${id}.json`).then(r => { if (!r.ok) throw 0; return r.json(); }),
+    fetch(`assets/model/${id}.bin`).then(r => r.arrayBuffer()), loadImage(`assets/model/${id}.webp`)]);
+  const [nv, nt] = new Uint32Array(buf, 0, 2);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, 8, nv * 3), 3));
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, 8 + nv * 12, nt * 3), 1));
+  geo.computeVertexNormals();
+  const tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
+  const mat = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.48, metalness: 0.05, clearcoat: 0.3, clearcoatRoughness: 0.4 });
+  const rects = meta.rects.map(r => new THREE.Vector3(...r));
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.rects = { value: rects };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP; varying vec3 vON;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vON = objectNormal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP; varying vec3 vON; uniform vec3 rects[4];')
+      .replace('#include <map_fragment>', `
+        vec3 n = normalize(vON);
+        vec4 w = pow(max(vec4(n.z, -n.x, -n.z, n.x), 0.), vec4(18.)) + vec4(1e-4, 0., 0., 0.);
+        w /= dot(w, vec4(1.));
+        float v = clamp(vOP.y + .5, .002, .998);
+        vec4 across = vec4(vOP.x, vOP.z, -vOP.x, -vOP.z);
+        vec3 c = vec3(0.);
+        for (int i = 0; i < 4; i++) {
+          float u = clamp(across[i] / rects[i].z + .5, .004, .996);
+          c += w[i] * texture2D(map, vec2(rects[i].x + u * rects[i].y, v)).rgb;
+        }
+        diffuseColor.rgb *= c;`);
+  };
+  mat.customProgramCacheKey = () => 'views';
+  const g = new THREE.Group(); g.add(new THREE.Mesh(geo, mat));
+  return g;
+}
+const VIEWS = ['santa'];
 function alphaOf(image, gw, gh) {
   const c = document.createElement('canvas'); c.width = gw; c.height = gh;
   const g = c.getContext('2d', { willReadFrequently: true });
@@ -201,6 +236,7 @@ function lathe(image) {
 }
 
 async function imageModel(def) {
+  if (VIEWS.includes(def.id)) return viewsModel(def.id);
   const image = await loadImage(`assets/orn/${def.id}.webp`);
   const relief = def.lathe ? null : await loadImage(`assets/depth/${def.id}.png`).catch(() => null);
   const tex = texture(image), g = new THREE.Group();

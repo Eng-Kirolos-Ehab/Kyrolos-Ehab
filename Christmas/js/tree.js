@@ -298,6 +298,16 @@ function spiral(t, turns, n, out, sag, phase) {
   return pts;
 }
 
+const strips = new Map(), stripLoader = new THREE.TextureLoader();
+function stripTexture(id) {
+  if (!strips.has(id)) {
+    const t = stripLoader.load(`assets/garland/${id}.webp`);
+    t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.anisotropy = 4;
+    strips.set(id, t);
+  }
+  return strips.get(id);
+}
+
 export function makeGarlands(treeId, ids) {
   const t = spec(treeId), g = new THREE.Group();
   ids.forEach((id, k) => {
@@ -306,26 +316,29 @@ export function makeGarlands(treeId, ids) {
     const curve = new THREE.CatmullRomCurve3(spiral(t, 4.6, 240, -0.08 + k * 0.014, 0.03, phase));
     const metal = new THREE.MeshStandardMaterial({ color, metalness: id === 'pearls' ? 0.35 : 0.8, roughness: 0.22, emissive: color, emissiveIntensity: 0.08 });
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    if (id.startsWith('ribbon')) {
-      const n = 500, pos = [], idx = [];
-      curve.getSpacedPoints(n).forEach((p, i) => {
-        const tw = Math.sin(i * 0.11) * 0.028;
-        pos.push(p.x, p.y + 0.055, p.z, p.x * (1 + tw), p.y - 0.055, p.z * (1 + tw));
-        if (i < n) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-      });
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-      metal.side = THREE.DoubleSide; metal.roughness = 0.4; metal.metalness = 0.45;
-      g.add(new THREE.Mesh(geo, metal));
-    } else if (id.startsWith('tinsel')) {
-      seed = 99 + k;
-      const N = 4200, im = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.008, 0.11), metal, N);
-      metal.side = THREE.DoubleSide;
-      for (let i = 0; i < N; i++) {
-        const p = curve.getPointAt(i / N);
-        e.set(rnd() * 6.3, rnd() * 6.3, rnd() * 6.3); q.setFromEuler(e);
-        im.setMatrixAt(i, m.compose(p, q, new THREE.Vector3(1, 0.5 + rnd(), 1)));
+    if (id.startsWith('ribbon') || id.startsWith('tinsel')) {
+      // photographed strip wrapped along the spiral; tinsel gets two crossed strips so it is fluffy from any side
+      const tinsel = id.startsWith('tinsel'), half = tinsel ? 0.085 : 0.058, n = 600;
+      const points = curve.getSpacedPoints(n), length = curve.getLength();
+      const tex = stripTexture(id);
+      const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0.12,
+        metalness: tinsel ? 0.35 : 0.25, roughness: 0.42, side: THREE.DoubleSide, alphaTest: tinsel ? 0.35 : 0 });
+      for (const flat of tinsel ? [0, 1] : [0]) {
+        const pos = [], uv = [], idx = [];
+        points.forEach((p, i) => {
+          const tw = Math.sin(i * 0.11) * (tinsel ? 0 : 0.028), r = Math.hypot(p.x, p.z) || 1;
+          if (flat) { const ox = p.x / r * half, oz = p.z / r * half; pos.push(p.x + ox, p.y, p.z + oz, p.x - ox, p.y, p.z - oz); }
+          else pos.push(p.x, p.y + half, p.z, p.x * (1 + tw), p.y - half, p.z * (1 + tw));
+          const u = (i / n) * length / (half * 2 * (tinsel ? 9 : 10));
+          uv.push(u, 1, u, 0);
+          if (i < n) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+        });
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setIndex(idx); geo.computeVertexNormals();
+        g.add(new THREE.Mesh(geo, mat));
       }
-      g.add(im);
     } else {
       const N = 520, im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.026, 10, 8), metal, N);
       curve.getSpacedPoints(N - 1).forEach((p, i) => { const s = i % 9 === 0 ? 1.7 : 1; im.setMatrixAt(i, m.compose(p, q, new THREE.Vector3(s, s, s))); });
@@ -341,14 +354,16 @@ export function makeLeds(treeId, led) {
   const turns = 7 + led.density * 2, n = 90 + led.density * 85;
   const pts = spiral(t, turns, n, -0.08, 0.018, 0.9).sort((p, q) => p.y - q.y);
   const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), seq = new Float32Array(n);
-  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.014, 6, 5), new THREE.MeshBasicMaterial({ toneMapped: false }), n);
+  const flame = new THREE.LatheGeometry([[0, -0.052], [0.006, -0.042], [0.0135, -0.022], [0.0145, -0.006], [0.01, 0.008], [0, 0.008]].map(q => new THREE.Vector2(...q)), 8);
+  const bulbs = new THREE.InstancedMesh(flame, new THREE.MeshBasicMaterial({ toneMapped: false }), n);
+  const sockets = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.009, 0.01, 0.026, 8).translate(0, 0.02, 0), new THREE.MeshStandardMaterial({ color: '#173d22', roughness: 0.5 }), n);
   const m = new THREE.Matrix4(), c = new THREE.Color();
   seed = 5;
   pts.forEach((p, i) => {
     p.x += (rnd() - 0.5) * 0.07; p.y += (rnd() - 0.5) * 0.07; p.z += (rnd() - 0.5) * 0.07;
-    pos.set([p.x, p.y, p.z], i * 3);
+    pos.set([p.x, p.y - 0.018, p.z], i * 3);
     c.set(def[2][i % def[2].length]); col.set([c.r, c.g, c.b], i * 3); seq[i] = i;
-    bulbs.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)); bulbs.setColorAt(i, c.clone().lerp(new THREE.Color('#fff'), 0.45));
+    bulbs.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)); sockets.setMatrixAt(i, m); bulbs.setColorAt(i, c.clone().lerp(new THREE.Color('#fff'), 0.45));
   });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -374,7 +389,7 @@ export function makeLeds(treeId, led) {
   halo.material.vertexShader = glow.material.vertexShader.replace('gl_PointSize=size*', 'gl_PointSize=size*4.6*');
   halo.material.fragmentShader = `uniform float power; varying vec3 vC; varying float vI;
     void main(){ float d=length(gl_PointCoord-.5)*2.; float a=max(0.,1.-d); a=a*a*.2*vI*power; if(a<.004) discard; gl_FragColor=vec4(vC,a); }`;
-  group.add(bulbs, halo, glow);
+  group.add(sockets, bulbs, halo, glow);
   group.userData = { uniforms, colors: def[2], bulbs, total: n };
   return group;
 }
