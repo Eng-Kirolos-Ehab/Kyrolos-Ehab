@@ -1,10 +1,10 @@
-import { createFire, HEARTH } from './fire.js';
+import { createFire, HEARTH } from './fire.js?v=1797949321';
 import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
-import * as C from './catalog.js';
-import { buildModel, initThumbs, thumbnail, snapshot, gold } from './models.js';
-import { Y0, Y1, spec, radius, pointOn, hang, makeTree, floorShadow, makeBase, makeGarlands, makeLeds } from './tree.js';
-import { connect, makeCode } from './net.js';
+import * as C from './catalog.js?v=1797949321';
+import { buildModel, initThumbs, thumbnail, snapshot, gold } from './models.js?v=1797949321';
+import { Y0, Y1, spec, radius, pointOn, hang, makeTree, floorShadow, makeBase, makeGarlands, makeLeds } from './tree.js?v=1797949321';
+import { connect, makeCode } from './net.js?v=1797949321';
 
 const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 10);

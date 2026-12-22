@@ -1,6 +1,6 @@
 // 3D builders for ornaments. Every model is ~1 unit tall, centred, front = +Z.
 import * as THREE from 'three';
-import { byId, METALS } from './catalog.js';
+import { byId, METALS } from './catalog.js?v=1797949321';
 
 const cache = new Map();
 export const gold = new THREE.MeshStandardMaterial({ color: '#d9ab4a', metalness: 0.95, roughness: 0.25 });
@@ -37,8 +37,8 @@ function goldSide(material) {
 const goldWall = new THREE.MeshStandardMaterial({ color: '#c9962f', metalness: 0.75, roughness: 0.38, emissive: '#2a1c05', side: THREE.DoubleSide });
 // true 3D figures (tools/hull.py): a mesh plus the four views, blended on by surface direction
 async function viewsModel(id) {
-  const [meta, buf, img] = await Promise.all([fetch(`assets/model/${id}.json`).then(r => { if (!r.ok) throw 0; return r.json(); }),
-    fetch(`assets/model/${id}.bin`).then(r => r.arrayBuffer()), loadImage(`assets/model/${id}.webp`)]);
+  const [meta, buf, img] = await Promise.all([fetch(`assets/model/${id}.json?v=1797949321`).then(r => { if (!r.ok) throw 0; return r.json(); }),
+    fetch(`assets/model/${id}.bin?v=1797949321`).then(r => r.arrayBuffer()), loadImage(`assets/model/${id}.webp?v=1797949321`)]);
   const [nv, nt] = new Uint32Array(buf, 0, 2);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(buf, 8, nv * 3), q => q / 20000), 3));
@@ -70,7 +70,7 @@ async function viewsModel(id) {
   const g = new THREE.Group(); g.add(new THREE.Mesh(geo, mat));
   return g;
 }
-const VIEWS = await fetch('assets/model/list.json').then(r => r.json()).catch(() => []);
+const VIEWS = await fetch('assets/model/list.json?v=1797949321').then(r => r.json()).catch(() => []);
 function alphaOf(image, gw, gh) {
   const c = document.createElement('canvas'); c.width = gw; c.height = gh;
   const g = c.getContext('2d', { willReadFrequently: true });
