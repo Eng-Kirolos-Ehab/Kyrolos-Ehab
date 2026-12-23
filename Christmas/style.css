@@ -147,3 +147,25 @@ body.mini #wide,body #wide{transition:bottom .2s}
 #devinfo{position:fixed;left:4px;right:4px;top:150px;font:10px/1.3 monospace;background:rgba(0,0,0,.7);color:#fff;padding:4px 6px;border-radius:6px;z-index:6;pointer-events:none;word-break:break-all}
 #loading{margin:4px 0;color:#ffe08a;font-size:13px}
 #start button:disabled{opacity:.45}
+
+#meBtn{width:38px;justify-content:center;padding:0!important;background:var(--glass);font-size:17px}
+.face{border-radius:50%;object-fit:cover;border:2px solid var(--gold);display:inline-flex;align-items:center;justify-content:center;background:#4a1420;color:#ffe08a;font-weight:700}
+.face.big{width:84px;height:84px;font-size:36px}
+.tabs{display:flex;gap:8px;justify-content:center;margin-bottom:8px}
+.tabs button.on{border-color:var(--gold);color:#ffe08a}
+.who{display:flex;flex-direction:column;align-items:center;gap:8px}
+.who input{text-align:center;max-width:200px}
+.stats{display:flex;gap:8px;margin:10px 0}
+.stats div{flex:1;background:rgba(255,255,255,.07);border-radius:12px;padding:8px 4px;text-align:center}
+.stats b{display:block;font-size:17px;color:#ffe08a}
+.stats span{font-size:11px;opacity:.75}
+.album{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.album>div{position:relative;background:rgba(255,255,255,.06);border:1px solid transparent;border-radius:14px;padding:6px;text-align:center}
+.album>div.now{border-color:var(--gold)}
+.album button:first-child{width:100%;padding:0;border:0;background:none}
+.album img,.album button>span{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:40px}
+.album input{width:100%;background:none;border:0;color:inherit;text-align:center;font:inherit;font-size:13px}
+.album small{opacity:.7;font-size:11px}
+.album .del{position:absolute;top:10px;left:10px;width:28px;height:28px;border-radius:50%;padding:0;background:rgba(0,0,0,.6)}
+#modalBody{max-height:82vh;overflow:auto}
+.who input{background:rgba(0,0,0,.35);color:#ffe9c4;border:1px solid var(--gold);border-radius:999px;padding:7px 12px;font:inherit}

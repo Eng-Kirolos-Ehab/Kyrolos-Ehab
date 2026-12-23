@@ -1,10 +1,11 @@
-import { createFire, HEARTH } from './fire.js?v=1797967335';
+import { createFire, HEARTH } from './fire.js?v=1798022341';
 import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
-import * as C from './catalog.js?v=1797967335';
-import { buildModel, initThumbs, thumbnail, snapshot, gold } from './models.js?v=1797967335';
-import { Y0, Y1, spec, radius, pointOn, hang, makeTree, floorShadow, makeBase, makeGarlands, makeLeds } from './tree.js?v=1797967335';
-import { connect, makeCode } from './net.js?v=1797967335';
+import * as C from './catalog.js?v=1798022341';
+import { buildModel, initThumbs, thumbnail, snapshot, gold } from './models.js?v=1798022341';
+import * as store from './store.js?v=1798022341';
+import { Y0, Y1, spec, radius, pointOn, hang, makeTree, floorShadow, makeBase, makeGarlands, makeLeds } from './tree.js?v=1798022341';
+import { connect, makeCode } from './net.js?v=1798022341';
 
 const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -12,7 +13,11 @@ const KEY = 'xmas.current', SLOTS = 'xmas.slots';
 const rooms = await (await fetch('assets/rooms/rooms.json')).json();
 
 /* ================= state ================= */
-const fresh = () => ({ v: 1, tree: 'classic', room: 4, base: 'basket', gifts: true, topper: null, garlands: [], led: { style: 'warm', mode: 'twinkle', density: 2 }, mood: 'evening', items: {}, photos: {} });
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+// one number per device, so counting survives a change of name
+const myId = localStorage.getItem('xmas.uid') || newId();
+localStorage.setItem('xmas.uid', myId);
+const fresh = () => ({ v: 1, id: newId(), tree: 'classic', room: 4, base: 'basket', gifts: true, topper: null, garlands: [], led: { style: 'warm', mode: 'twinkle', density: 2 }, mood: 'evening', items: {}, photos: {} });
 let state = fresh();
 const history = [];
 let net = null, code = null, me = localStorage.getItem('xmas.name') || '';
@@ -24,6 +29,7 @@ function persist() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
     catch { toast('مساحة المتصفح مليانة، احفظوا في ملف 💾'); }
   }, 400);
+  keepSoon();
 }
 
 // Every change goes through here so it saves, syncs and can be undone.
@@ -34,6 +40,7 @@ function apply(op, local = true) {
   else if (op.t === 'set') { inverse = { t: 'set', key: op.key, val: structuredClone(state[op.key]) }; state[op.key] = op.val; syncScene(op.key); }
   else if (op.t === 'photo') { state.photos[op.id] = op.data; renderPanel(); }
   persist();
+  if (local && op.t === 'put' && !inverse.item) op.item.by = myId;
   if (local) { if (inverse) history.push(inverse); if (history.length > 80) history.shift(); net?.send(op); }
 }
 const set = (key, val) => apply({ t: 'set', key, val });
@@ -591,7 +598,7 @@ function exportFile() {
   const url = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' }));
   download(`shagaretna-${stamp()}.json`, url); setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
-function screenshot() {
+function compose() {
   const b = stage.getBoundingClientRect(), k = renderer.getPixelRatio();
   const c = el('canvas', { width: Math.round(b.width * k), height: Math.round(b.height * k) }), x = c.getContext('2d');
   const r = roomImg.getBoundingClientRect();
@@ -602,7 +609,10 @@ function screenshot() {
   x.filter = 'none';
   const ring = selRing.visible; selRing.visible = false;
   renderer.render(scene, camera); x.drawImage(canvas, 0, 0, c.width, c.height); selRing.visible = ring;
-  c.toBlob(async blob => {
+  return c;
+}
+function screenshot() {
+  compose().toBlob(async blob => {
     const file = new File([blob], `shagaretna-${stamp()}.png`, { type: 'image/png' });
     if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) { try { return await navigator.share({ files: [file] }); } catch { } }
     const url = URL.createObjectURL(blob); download(file.name, url); setTimeout(() => URL.revokeObjectURL(url), 5000);
@@ -628,6 +638,68 @@ $('#fileIn').addEventListener('change', async e => {
   try { load(JSON.parse(await f.text())); $('#start').hidden = true; closeModal(); ensureRoom(); }
   catch { toast('مقدرتش أقرا الملف'); }
 });
+
+/* ---------- the album: the tree being worked on keeps itself there ---------- */
+let keepTimer;
+function keepSoon() { clearTimeout(keepTimer); keepTimer = setTimeout(keepNow, 3000); }
+async function keepNow() {
+  clearTimeout(keepTimer);
+  if (!state.id) state.id = newId();
+  if (!Object.keys(state.items).length || !ready || !$('#start').hidden) return;
+  const full = compose(), thumb = el('canvas', { width: 320, height: Math.round(320 * full.height / full.width) });
+  thumb.getContext('2d').drawImage(full, 0, 0, thumb.width, thumb.height);
+  const old = await store.getTree(state.id);
+  try {
+    await store.putTree({ id: state.id, name: old?.name || `شجرة ${new Date().toLocaleDateString('ar-EG')}`, created: old?.created || Date.now(), updated: Date.now(),
+      partner: partnerName || old?.partner || '', thumb: thumb.toDataURL('image/jpeg', 0.8), state: structuredClone(state) });
+  } catch { toast('مساحة الجهاز مليانة، الشجرة متحفظتش في الألبوم'); }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) keepNow(); });
+async function bringOldCopies() {                 // trees saved by name before the album existed
+  if (localStorage.getItem('xmas.album')) return;
+  let at = Date.now();
+  for (const s of slots()) if (s?.state?.items) await store.putTree({ id: s.state.id || newId(), name: s.name, created: --at, updated: at, partner: '', thumb: '', state: s.state }).catch(() => {});
+  localStorage.setItem('xmas.album', '1');
+}
+
+/* ---------- profiles ---------- */
+let myCard = { name: me, avatar: '' };
+const face = (card, size = 'big') => card.avatar ? el('img', { className: `face ${size}`, src: card.avatar, alt: '' }) : el('span', { className: `face ${size}`, textContent: (card.name || '؟').slice(0, 1) });
+const hello = () => ({ t: 'hello', name: me, avatar: myCard.avatar, uid: myId });
+function saveMe(change) {
+  myCard = { ...myCard, ...change }; me = myCard.name; localStorage.setItem('xmas.name', me); store.putCard('me', myCard);
+  net?.send(hello());
+}
+async function pickAvatar(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }), side = Math.min(bmp.width, bmp.height), c = el('canvas', { width: 200, height: 200 });
+  c.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 200, 200);
+  saveMe({ avatar: c.toDataURL('image/jpeg', 0.85) }); profileDialog();
+}
+async function profileDialog(who = 'me') {
+  await keepNow();
+  const trees = await store.listTrees(), partner = await store.getCard('partner');
+  const person = who === 'me' ? { ...myCard, name: me || 'أنا' } : partner;
+  const theirs = who === 'me' ? myId : person.uid, used = {};
+  let hung = 0;
+  for (const t of trees) for (const i of Object.values(t.state.items)) if (i.by === theirs) { hung++; used[i.k] = (used[i.k] || 0) + 1; }
+  const favourite = Object.entries(used).sort((p, q) => q[1] - p[1])[0]?.[0];
+  const tabs = partner && el('div', { className: 'tabs' }, chip(me || 'أنا', who === 'me', () => profileDialog('me')), chip(partner.name, who !== 'me', () => profileDialog('partner')));
+  const head = el('div', { className: 'who' }, face(person));
+  if (who === 'me') {
+    const file = el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: e => e.target.files[0] && pickAvatar(e.target.files[0]).catch(() => toast('مقدرتش أقرا الصورة')) });
+    const name = el('input', { value: me, maxLength: 14, placeholder: 'اسمك', onchange: e => saveMe({ name: e.target.value.trim() }) });
+    head.append(name, el('button', { textContent: '📷 غيّر صورتك', onclick: () => file.click() }), file);
+  } else head.append(el('h3', { textContent: person.name }));
+  const stat = (n, label) => el('div', {}, el('b', { textContent: n }), el('span', { textContent: label }));
+  const stats = el('div', { className: 'stats' }, stat(trees.length, 'شجرة'), stat(hung, 'زينة علّقها'), stat(favourite ? (C.byId[favourite]?.name || 'فريم صورة') : '—', 'المفضلة'));
+  const album = el('div', { className: 'album' }, ...trees.map(t => el('div', { className: t.id === state.id ? 'now' : '' },
+    el('button', { onclick: () => { load(t.state); $('#start').hidden = true; closeModal(); ensureRoom(); } }, t.thumb ? el('img', { src: t.thumb, alt: '' }) : el('span', { textContent: '🎄' })),
+    el('input', { value: t.name, maxLength: 30, onchange: async e => { await store.putTree({ ...t, name: e.target.value.trim() || t.name }); } }),
+    el('small', { textContent: `${Object.keys(t.state.items).length} قطعة${t.partner ? ` · مع ${t.partner}` : ''}` }),
+    el('button', { className: 'del', textContent: '✕', title: 'امسح', onclick: async () => { if (!confirm(`تمسح "${t.name}" من الألبوم؟`)) return; await store.removeTree(t.id); profileDialog(who); } }))));
+  modal(...[el('h2', { textContent: '👤 البروفايل' }), tabs, head, stats, el('h3', { textContent: 'ألبوم الشجر' }),
+    trees.length ? album : el('p', { textContent: 'علّق أول قطعة والشجرة هتتحفظ هنا لوحدها' })].filter(Boolean));
+}
 
 const slots = () => { try { return JSON.parse(localStorage.getItem(SLOTS)) || []; } catch { return []; } };
 function modal(...kids) { $('#modalBody').replaceChildren(...kids); $('#modal').hidden = false; }
@@ -696,7 +768,8 @@ function setStatus(s) {
 }
 function onData(d) {
   if (!d || typeof d !== 'object') return;
-  if (d.t === 'hello') { partnerName = String(d.name || 'شريكك').slice(0, 14); $('#partner').hidden = false; $('#partner').textContent = `💙 ${partnerName} معاك`; toast(`${partnerName} دخل 🎉`); }
+  if (d.t === 'hello') { partnerName = String(d.name || 'شريكك').slice(0, 14); $('#partner').hidden = false; $('#partner').textContent = `💙 ${partnerName} معاك`; toast(`${partnerName} دخل 🎉`);
+    const avatar = String(d.avatar || ''); store.putCard('partner', { name: partnerName, uid: String(d.uid || '').slice(0, 24), avatar: avatar.startsWith('data:image/') && avatar.length < 60000 ? avatar : '' }); }
   else if (d.t === 'state') load(d.state, false);
   else if (d.t === 'show') ceremony(false);
   else if (d.t === 'cursor') {
@@ -712,7 +785,7 @@ function together(roomCode, host) {
   sessionStorage.setItem('xmas.room', JSON.stringify({ code, host }));
   net = connect({
     code, host, onData, onStatus: setStatus,
-    onJoin: c => { c.send({ t: 'hello', name: me }); if (host) c.send({ t: 'state', state }); },
+    onJoin: c => { c.send(hello()); if (host) c.send({ t: 'state', state }); },
   });
   setStatus('waiting');
   roomBar();
@@ -734,7 +807,7 @@ function shareDialog() {
 
 /* ================= boot ================= */
 const actions = {
-  invite, copyCode,
+  invite, copyCode, profile: () => profileDialog(),
   wide: () => { zoom = zoom < 1 ? 1 : contain(); pan = { x: 0, y: 0 }; if (zoom === contain() && zoom === 1) toast('الأوضة ظاهرة كلها'); $('#wide').classList.toggle('on', zoom < 1); layout(); },
   show: () => ceremony(), mood: () => { const order = ['day', 'evening', 'night'], next = order[(order.indexOf(state.mood) + 1) % 3]; set('mood', next); toast({ day: '☀️ نور', evening: '🌆 سهرة', night: '🌙 ليل' }[next]); }, menu: menuDialog, trees: treesDialog, rooms: roomsDialog, share: shareDialog, undo, shot: screenshot, save: saveDialog, close: closeModal,
   del: () => selected && apply({ t: 'del', id: selected }), done: () => select(null),
@@ -753,12 +826,15 @@ startPickers();
 $('#myName').value = me;
 $('#resumeBtn').hidden = !saved || !Object.keys(saved.items).length;
 if (saved) state = saved;
+if (!state.id) state.id = newId();
+store.getCard('me').then(c => { if (c) { myCard = c; me = c.name; $('#myName').value = me; } });
+bringOldCopies();
 syncAll();
 
 $('#start').addEventListener('click', e => {
   const how = e.target.closest('[data-start]')?.dataset.start; if (!how) return;
   if (how === 'file') return $('#fileIn').click();
-  me = $('#myName').value.trim(); localStorage.setItem('xmas.name', me);
+  saveMe({ name: $('#myName').value.trim() });
   if (how === 'join') {
     const c = $('#joinCode').value.trim().toUpperCase();
     if (c.length !== 6) return toast('الكود 6 حروف');

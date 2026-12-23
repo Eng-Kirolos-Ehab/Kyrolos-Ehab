@@ -1,6 +1,6 @@
 // The tree itself, what goes under it, garlands and LED strings.
 import * as THREE from 'three';
-import { TREES, GARLANDS, LEDS } from './catalog.js?v=1797967335';
+import { TREES, GARLANDS, LEDS } from './catalog.js?v=1798022341';
 
 export const Y0 = 0.42, Y1 = 3.92;          // foliage bottom / top
 export const spec = id => TREES.find(t => t.id === id) || TREES[0];
